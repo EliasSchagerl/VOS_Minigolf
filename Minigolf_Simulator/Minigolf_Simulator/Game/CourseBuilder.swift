@@ -48,10 +48,12 @@ enum CourseBuilder {
     }
 
     /// Bereich, in dem sich der Schlägerkopf bewegen darf (X/Z, relativ zur Bahn-Gruppe),
-    /// damit der Putter nicht durch die Banden fährt.
+    /// damit der Putter nicht durch die Banden fährt. Der Kopf kann gedreht sein, deshalb
+    /// gilt in beiden Richtungen die halbe Kopfbreite als Abstand.
     static var clubBounds: (min: SIMD2<Float>, max: SIMD2<Float>) {
-        let halfW = GolfSurfaceEntity.width / 2 - GolfClubEntity.headSize.x / 2
-        let halfL = GolfSurfaceEntity.length / 2 - GolfClubEntity.headSize.z / 2
+        let margin = GolfClubEntity.headSize.x / 2
+        let halfW = GolfSurfaceEntity.width / 2 - margin
+        let halfL = GolfSurfaceEntity.length / 2 - margin
         return ([surfaceCenter.x - halfW, surfaceCenter.z - halfL],
                 [surfaceCenter.x + halfW, surfaceCenter.z + halfL])
     }
@@ -68,6 +70,12 @@ enum CourseBuilder {
     static func makeCourse() -> Course {
         let root = Entity()
         root.name = groupName
+        // Eigene Physiksimulation im lokalen Raum der Bahn: Wird die Bahn verschoben oder
+        // gedreht (Spieler „zum Ball ziehen“), bewegt sich die ganze Simulation starr mit.
+        // Geschwindigkeiten sind damit immer im Raum der Bahn angegeben.
+        var simulation = PhysicsSimulationComponent()
+        simulation.gravity = [0, -9.81, 0]
+        root.components.set(simulation)
 
         let surface = GolfSurfaceEntity()
         surface.position = surfaceCenter
@@ -85,13 +93,38 @@ enum CourseBuilder {
         ball.position = ballStartPosition
         root.addChild(ball)
 
-        // Putter steht hinter dem Ball (zum Spieler hin), Schlagfläche Richtung Loch.
         let club = GolfClubEntity()
-        let clubZ = ballXZ.y + GolfBallEntity.radius + clubGap + GolfClubEntity.headSize.z / 2
-        club.position = [ballXZ.x, turfTopY, clubZ]
         root.addChild(club)
 
-        return Course(root: root, surface: surface, borders: borders, hole: hole, ball: ball, club: club)
+        let course = Course(root: root, surface: surface, borders: borders, hole: hole, ball: ball, club: club)
+        placeClubBehindBall(in: course)
+        return course
+    }
+
+    /// Richtung vom Ball zum Loch in X/Z (Raum der Bahn), normiert.
+    static func directionToHole(in course: Course) -> SIMD2<Float> {
+        let ball = course.ball.position
+        let hole = course.hole.position
+        let delta = SIMD2<Float>(hole.x - ball.x, hole.z - ball.z)
+        // Liegt der Ball (fast) auf dem Loch, gilt die Bahnrichtung (−Z).
+        return simd_length(delta) > 0.01 ? simd_normalize(delta) : [0, -1]
+    }
+
+    /// Drehung um Y, bei der die lokale −Z-Achse in `direction` (X/Z) zeigt.
+    static func yaw(facing direction: SIMD2<Float>) -> Float {
+        atan2(-direction.x, -direction.y)
+    }
+
+    /// Stellt den Putter hinter den Ball, Schlagfläche Richtung Loch (innerhalb der Banden).
+    static func placeClubBehindBall(in course: Course) {
+        let ball = course.ball.position
+        let direction = directionToHole(in: course)
+        let distance = GolfBallEntity.radius + clubGap + GolfClubEntity.headSize.z / 2
+        let bounds = clubBounds
+        let x = min(max(ball.x - direction.x * distance, bounds.min.x), bounds.max.x)
+        let z = min(max(ball.z - direction.y * distance, bounds.min.y), bounds.max.y)
+        course.club.position = [x, turfTopY, z]
+        course.club.orientation = simd_quatf(angle: yaw(facing: direction), axis: [0, 1, 0])
     }
 }
 

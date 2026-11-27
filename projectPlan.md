@@ -88,7 +88,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 5. Bei ≈ 60° wird die Aktivierung ausgelöst; der Hebel federt zurück. Der Labor-Monitor zeigt „Versuch #1“.
 6. Die Bahn mit Banden, Putter, Ball und Loch erscheint vor dem Spieler.
 7. Der Spieler greift den Putter und schlägt den Ball. Der Ball rollt, prallt an Banden ab und rollt aus. Der Monitor zählt die Schläge; die Forscher notieren eifrig.
-8. Ist der Ball wieder in Ruhe, kann der nächste Schlag erfolgen.
+8. Ist der Ball wieder in Ruhe, wird der Spieler „zum Ball gezogen“: Die Bahn gleitet, bis der Ball wieder vor ihm liegt und das Loch geradeaus zeigt; der Putter steht hinter dem Ball. Dann kann der nächste Schlag erfolgen.
 9. **Ball liegt nah am Loch (≤ 25 cm):** Ein Hinweis erscheint („Seismischer Putt verfügbar“). Der Spieler schlägt den Schläger kräftig auf den Rasen – der Rasen wellt sich, der Ball hüpft Richtung Loch.
 10. Der Ball fällt ins Loch: Einsink-Animation, die Forscher jubeln, der Monitor zeigt das Ergebnis (z. B. „3 Schläge – Par 3“).
 11. Zieht der Spieler den Hebel erneut, wird das Setup entfernt und der Zustand auf `ready` zurückgesetzt; der nächste Zug startet „Versuch #2“.
@@ -110,7 +110,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
-| 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (im Simulator geprüft) |
+| 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“, im Simulator geprüft) |
 | 8 | Labor-Welt | ⚪ offen |
 | 9 | Seismischer Putt | ⚪ offen |
 | 10 | Testen und Präsentation | ⚪ offen |
@@ -250,6 +250,8 @@ Aufgaben:
 - [x] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, vorerst frei schwebend links vorne (`[-0.85, 1.45, -1.3]`, zum Spieler gedreht); Umzug an die Glaswand in Phase 8. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament. *(„Seismischer Putt verfügbar“ folgt in Phase 9)*
 - [x] Konfetti auch beim Einlochen (Abonnent auf `holed`).
 - [x] Einlochen, Lip-out, Aus und Monitor im Simulator testen. *(im Simulator geprüft)*
+- [x] **Spieler zum Ball ziehen:** Nach jedem Schlag (und nach „Aus“) gleitet die Bahn in 0,8 s so, dass der Ball an der Startposition vor dem Spieler liegt und das Loch geradeaus (−Z) zeigt; der Putter wird hinter den Ball gestellt, Schlagfläche Richtung Loch. Hebel, Monitor und Konfetti bleiben beim Spieler. *(visionOS kann den Spieler nicht bewegen – deshalb bewegt sich die Welt. Die Bahn hat dafür eine eigene `PhysicsSimulationComponent`, damit die Physik starr mitwandert.)*
+- [x] Zum-Ball-Ziehen im Simulator testen (Ball schräg/an die Bande spielen, Putter-Ausrichtung und Maussteuerung danach prüfen). *(im Simulator geprüft)*
 
 **Ergebnis:** Ein Durchgang ist komplett spielbar: Schläge werden gezählt, Einlochen und Ausrollen werden zuverlässig erkannt, das Ergebnis erscheint auf dem Labor-Monitor.
 
@@ -452,6 +454,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Projektbasis | Bestehendes `Minigolf_Simulator.xcodeproj` |
 | Deployment Target | visionOS 26.0 (bereits im Projekt gesetzt) |
 | Platzierung | Relativ zum Immersive-Space-Ursprung (Bodenhöhe unter dem Nutzer, Blick entlang −Z); Setup unter `setupRoot` |
+| Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Hebel und Monitor bleiben spielerbezogen |
 | Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60°, danach Rückführung |
 | Interaktionsart | Drag per Hand-Pinch auf dem Gerät, Maus-/Trackpad-Drag im Simulator; optional Hand-Tracking für den Putter |
 | Gestenzuordnung | Jede Drag-Geste per `.targetedToEntity(_:)` auf ihr Objekt (Hebelgriff, Putter) beschränkt |

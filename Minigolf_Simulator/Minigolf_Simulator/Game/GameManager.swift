@@ -22,6 +22,8 @@ final class GameManager {
     static let activationDuration: TimeInterval = 0.5
     /// Par der Bahn.
     static let par = 3
+    /// Dauer, mit der die Bahn nach einem Schlag zum Spieler gleitet.
+    static let repositionDuration: TimeInterval = 0.8
 
     private(set) var state: GameState = .ready
     /// Anzahl gestarteter Experimente (Hebelzüge zum Start) seit App-Start.
@@ -42,6 +44,7 @@ final class GameManager {
     @ObservationIgnored private weak var setupRoot: Entity?
     @ObservationIgnored private var subscribers: [(GameEvent) -> Void] = []
     @ObservationIgnored private var activationTask: Task<Void, Never>?
+    @ObservationIgnored private var repositionTask: Task<Void, Never>?
 
     /// Letzte Ruheposition des Balls (relativ zur Bahn) – Ziel beim Zurücksetzen.
     @ObservationIgnored private var lastRestPosition: SIMD3<Float> = CourseBuilder.ballStartPosition
@@ -97,15 +100,19 @@ final class GameManager {
         case .stopped:
             ball.stop()
             lastRestPosition = ball.position
-            transition(to: .aiming)
-            publish(.ballStopped)
+            bringBallToPlayer(course) { [weak self] in
+                self?.transition(to: .aiming)
+                self?.publish(.ballStopped)
+            }
 
         case .outOfBounds:
             ball.stop(at: lastRestPosition, relativeTo: course.root)
             strokes += 1
             notice = "Aus! +1 Strafschlag"
-            transition(to: .aiming)
             publish(.outOfBounds)
+            bringBallToPlayer(course) { [weak self] in
+                self?.transition(to: .aiming)
+            }
 
         case .holed:
             sinkBall(ball, into: course)
@@ -115,6 +122,34 @@ final class GameManager {
             notice = Self.scoreName(strokes: strokes, par: Self.par)
             transition(to: .holed)
             publish(.holed(strokes: strokes, par: Self.par))
+        }
+    }
+
+    /// „Zieht“ den Spieler zum Ball: Da sich der Spieler nicht bewegen lässt, gleitet die Bahn
+    /// so, dass der Ball wieder an der Startposition vor dem Spieler liegt und das Loch
+    /// geradeaus (−Z) zeigt. Der Putter wird vorher hinter den Ball gestellt.
+    /// Hebel, Monitor und Konfetti bleiben beim Spieler.
+    private func bringBallToPlayer(_ course: Course, completion: @escaping () -> Void) {
+        CourseBuilder.placeClubBehindBall(in: course)
+
+        let direction = CourseBuilder.directionToHole(in: course)
+        let rotation = simd_quatf(angle: -CourseBuilder.yaw(facing: direction), axis: [0, 1, 0])
+        let rotatedBall = rotation.act(course.ball.position)
+        let start = CourseBuilder.ballStartPosition
+
+        let target = Transform(
+            scale: .one,
+            rotation: rotation,
+            translation: [start.x - rotatedBall.x, course.root.position.y, start.z - rotatedBall.z]
+        )
+        course.root.move(to: target, relativeTo: course.root.parent,
+                         duration: Self.repositionDuration, timingFunction: .easeInOut)
+
+        repositionTask?.cancel()
+        repositionTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.repositionDuration))
+            guard let self, !Task.isCancelled, self.course === course else { return }
+            completion()
         }
     }
 
@@ -196,6 +231,8 @@ final class GameManager {
     func reset() {
         activationTask?.cancel()
         activationTask = nil
+        repositionTask?.cancel()
+        repositionTask = nil
         setMonitorActive(false)
         course?.root.removeFromParent()
         course = nil

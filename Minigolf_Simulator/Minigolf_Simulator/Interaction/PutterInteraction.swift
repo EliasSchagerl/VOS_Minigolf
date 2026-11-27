@@ -66,7 +66,9 @@ final class PutterInteraction {
     private func dragChanged(_ value: EntityTargetValue<DragGesture.Value>) {
         guard let course, course.club.contains(value.entity) else { return }
         let club = course.club
-        let pointer = value.convert(value.location3D, from: .local, to: course.root)
+        // Zeiger im Raum des Spielers messen (die Bahn kann verschoben und gedreht sein).
+        let playerSpace = course.root.parent ?? course.root
+        let pointer = value.convert(value.location3D, from: .local, to: playerSpace)
         let now = ProcessInfo.processInfo.systemUptime
 
         if dragStart == nil {
@@ -76,10 +78,13 @@ final class PutterInteraction {
         }
         guard let start = dragStart else { return }
 
-        var delta = pointer - start.pointer
+        var playerDelta = pointer - start.pointer
         #if targetEnvironment(simulator)
-        delta.z -= delta.y
+        // Maus hoch = vom Spieler weg (−Z im Raum des Spielers).
+        playerDelta.z -= playerDelta.y
         #endif
+        playerDelta.y = 0
+        let delta = course.root.convert(direction: playerDelta, from: playerSpace)
 
         let bounds = CourseBuilder.clubBounds
         let target = SIMD3<Float>(
@@ -122,18 +127,21 @@ final class PutterInteraction {
         let ball = SIMD2<Float>(course.ball.position.x, course.ball.position.z)
         let half = SIMD2<Float>(GolfClubEntity.headSize.x / 2, GolfClubEntity.headSize.z / 2)
         let radius = GolfBallEntity.radius
+        // Der Kopf kann um Y gedreht sein (Schlagfläche Richtung Loch).
+        let clubRotation = course.club.orientation
 
         let start = SIMD2<Float>(p0.x, p0.z)
         let end = SIMD2<Float>(p1.x, p1.z)
 
         // Lag der Kopf schon vorher am Ball (z. B. während der Ball rollte), zählt das nicht als Schlag.
-        if Self.contactNormal(head: start, half: half, ball: ball, radius: radius) != nil { return }
+        if Self.contactNormal(head: start, rotation: clubRotation, half: half, ball: ball, radius: radius) != nil { return }
 
         let distance = simd_length(end - start)
         let steps = max(1, Int((distance / 0.004).rounded(.up)))
         for step in 1...steps {
             let head = start + (end - start) * (Float(step) / Float(steps))
-            guard let normal = Self.contactNormal(head: head, half: half, ball: ball, radius: radius) else { continue }
+            guard let normal = Self.contactNormal(head: head, rotation: clubRotation, half: half,
+                                                  ball: ball, radius: radius) else { continue }
 
             let swing = SIMD2<Float>(headVelocity.x, headVelocity.z)
             let swingSpeed = simd_length(swing)
@@ -150,18 +158,20 @@ final class PutterInteraction {
         }
     }
 
-    /// Richtung vom Kopf zum Ball, falls sich Kopf-Rechteck und Ball-Kreis (X/Z) berühren.
-    private static func contactNormal(head: SIMD2<Float>, half: SIMD2<Float>,
+    /// Richtung vom Kopf zum Ball (Raum der Bahn), falls sich Kopf-Rechteck und Ball-Kreis (X/Z) berühren.
+    /// Gerechnet wird im lokalen Raum des Kopfs, damit die Drehung des Schlägers berücksichtigt ist.
+    private static func contactNormal(head: SIMD2<Float>, rotation: simd_quatf, half: SIMD2<Float>,
                                       ball: SIMD2<Float>, radius: Float) -> SIMD2<Float>? {
-        let offset = ball - head
+        let world = ball - head
+        let local3 = rotation.inverse.act(SIMD3<Float>(world.x, 0, world.y))
+        let offset = SIMD2<Float>(local3.x, local3.z)
         let closest = simd_clamp(offset, -half, half)
-        let toBall = offset - closest
+        var toBall = offset - closest
         let distance = simd_length(toBall)
         guard distance < radius else { return nil }
-        // Ballmitte innerhalb des Kopfs (sehr schneller Schwung): Bewegungsrichtung ist unbekannt → Z-Achse.
-        if distance < 1e-5 {
-            return offset.y <= 0 ? [0, -1] : [0, 1]
-        }
-        return toBall / distance
+        // Ballmitte innerhalb des Kopfs (sehr schneller Schwung): Richtung der Schlagfläche annehmen.
+        toBall = distance < 1e-5 ? (offset.y <= 0 ? [0, -1] : [0, 1]) : toBall / distance
+        let normal3 = rotation.act(SIMD3<Float>(toBall.x, 0, toBall.y))
+        return SIMD2<Float>(normal3.x, normal3.z)
     }
 }
