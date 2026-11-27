@@ -105,7 +105,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 |---|---|---|
 | 0 | Technische Entscheidungen | 🟡 teilweise (Ursprung-Korrektur verifizieren, Physik-Spike offen) |
 | 1 | Projekt einrichten | 🟡 teilweise (Test auf Simulator/Gerät offen) |
-| 2 | Hebel erstellen und platzieren | 🟡 fast fertig (Sichtprüfung in Simulator/Gerät offen) |
+| 2 | Hebel erstellen und platzieren | 🟢 erledigt (im Simulator geprüft) |
 | 3 | Hebel greifen und bewegen | ⚪ offen |
 | 4 | Minigolf-Objekte | ⚪ offen |
 | 5 | Zustände und Ablauf | ⚪ offen |
