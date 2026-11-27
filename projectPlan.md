@@ -103,14 +103,14 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 | Phase | Inhalt | Status |
 |---|---|---|
-| 0 | Technische Entscheidungen | 🟡 fast fertig (Physik-Spike offen, wird mit Phase 6 erledigt) |
+| 0 | Technische Entscheidungen | 🟢 erledigt (Physik-Spike mit Phase 6 umgesetzt) |
 | 1 | Projekt einrichten | 🟢 erledigt |
 | 2 | Hebel erstellen und platzieren | 🟢 erledigt (im Simulator geprüft) |
 | 3 | Hebel greifen und bewegen | 🟢 erledigt (im Simulator geprüft) |
 | 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
-| 6 | Ballphysik und Schlagen | ⚪ offen |
-| 7 | Loch, Schlagzähler, Regeln | ⚪ offen |
+| 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
+| 7 | Loch, Schlagzähler, Regeln | 🟡 teilweise vorgezogen (Ruhe, Schlagzähler, Absturz) |
 | 8 | Labor-Welt | ⚪ offen |
 | 9 | Seismischer Putt | ⚪ offen |
 | 10 | Testen und Präsentation | ⚪ offen |
@@ -125,7 +125,7 @@ Aufgaben:
 - [x] Drag-Interaktion an einer Test-Entity nachweisen (bestehender `HoverRotateModifier` als Basis, Maus-Fallback im Simulator).
 - [x] Platzierung relativ zum Immersive-Space-Ursprung und ein gemeinsames `setupRoot` verifizieren. **Achtung:** Der Ursprung liegt auf **Bodenhöhe** unter dem Nutzer, nicht auf Augenhöhe (siehe Abschnitt 7).
 - [x] Winkelmodell (0° → 60°, Rotation um X-Achse) und Reset per erneutem Zug festschreiben.
-- [ ] Kurzer Physik-Spike: Eine dynamische Sphere auf einer statischen Box rollen lassen und einen Impuls anwenden (`applyLinearImpulse`), um Physik-Parameter früh einzuschätzen.
+- [x] Kurzer Physik-Spike: Eine dynamische Sphere auf einer statischen Box rollen lassen und einen Impuls anwenden (`applyLinearImpulse`), um Physik-Parameter früh einzuschätzen. *(direkt mit Phase 6 umgesetzt)*
 
 **Ergebnis:** Alle technischen Grundentscheidungen sind dokumentiert und kurz verifiziert.
 
@@ -214,21 +214,25 @@ Aufgaben:
 **Ziel:** Der Ball lässt sich mit dem Putter schlagen und rollt physikalisch plausibel.
 
 Aufgaben:
-- [ ] **Physik-Setup:**
-  - [ ] Spielfläche und Banden: `PhysicsBodyComponent(mode: .static)` + `CollisionComponent`.
-  - [ ] Ball: `PhysicsBodyComponent(mode: .dynamic)`, Masse ≈ 0,046 kg, `linearDamping` für Rollwiderstand, `angularDamping` gegen endloses Drehen, Continuous Collision Detection aktivieren (schnelle Schläge dürfen nicht durch Banden tunneln).
-  - [ ] `PhysicsMaterialResource` für Rasen (hohe Reibung, geringe Restitution) und Banden (höhere Restitution, damit der Ball abprallt).
-  - [ ] Startwerte in einer zentralen `BallPhysicsConfig` ablegen, damit sie beim Testen leicht angepasst werden können.
-- [ ] **Banden:** Vier niedrige Boxen (ca. 5 cm hoch) um die Spielfläche als neue `GolfBorderEntity`.
-- [ ] **Putter-Steuerung:**
-  - [ ] Putter per Drag bewegen (Pinch auf dem Gerät, Maus im Simulator): Der Schlägerkopf folgt der Drag-Position, auf die Ebene knapp über der Spielfläche projiziert.
-  - [ ] Schlägerkopf erhält eine `CollisionComponent(mode: .trigger)` – er löst Kollisionsereignisse aus, schiebt den Ball aber nicht selbst physikalisch (verhindert doppelte, unkontrollierte Kräfte).
-  - [ ] Die Schlägerkopf-Geschwindigkeit wird pro Frame aus den letzten Positionen berechnet (`SceneEvents.Update`).
-- [ ] **Schlag auslösen:**
-  - [ ] Bei `CollisionEvents.Began` zwischen Schlägerkopf und Ball: Impuls = Masse × Schlägerkopf-Geschwindigkeit × Schlagfaktor, Richtung horizontal, auf Maximalwert begrenzt; anwenden mit `applyLinearImpulse`.
-  - [ ] Kurze Sperrzeit (~0,3 s) gegen Doppeltreffer.
-  - [ ] Schläge nur im Zustand `aiming` zulassen; danach Zustand `ballRolling`.
+- [x] **Physik-Setup:**
+  - [x] Spielfläche und Banden: `PhysicsBodyComponent(mode: .static)` + `CollisionComponent`.
+  - [x] Ball: `PhysicsBodyComponent(mode: .dynamic)`, Masse ≈ 0,046 kg, `linearDamping` für Rollwiderstand, `angularDamping` gegen endloses Drehen, Continuous Collision Detection aktivieren (schnelle Schläge dürfen nicht durch Banden tunneln).
+  - [x] `PhysicsMaterialResource` für Rasen (hohe Reibung, geringe Restitution) und Banden (höhere Restitution, damit der Ball abprallt).
+  - [x] Startwerte in einer zentralen `BallPhysicsConfig` ablegen, damit sie beim Testen leicht angepasst werden können.
+  - [x] Ballphysik erst nach der Einblend-Animation einschalten (`enablePhysics()` beim Wechsel nach `aiming`), damit der Ball nicht durch die noch flache Bahn fällt.
+- [x] **Banden:** Vier niedrige Boxen (ca. 5 cm hoch) um die Spielfläche als neue `GolfBorderEntity`.
+- [x] **Putter-Steuerung:**
+  - [x] Putter per Drag bewegen (Pinch auf dem Gerät, Maus im Simulator): Der Schlägerkopf gleitet auf der Rasenoberfläche und bleibt innerhalb der Banden. *(Simulator: vertikale Mausbewegung = vor/zurück, Maus hoch = Richtung Loch)*
+  - [x] Greifbereich des Putters als `CollisionComponent(mode: .trigger)` – der Schläger schiebt den Ball nie selbst physikalisch.
+  - [x] Die Schlägerkopf-Geschwindigkeit wird aus den Drag-Updates berechnet und geglättet. *(statt `SceneEvents.Update`: die Position ändert sich nur bei Drag-Updates)*
+- [x] **Schlag auslösen:**
+  - [x] Treffer per Swept-Test statt `CollisionEvents.Began`: Die Strecke des Kopfs zwischen zwei Drag-Updates wird in 4-mm-Schritten gegen den Ball geprüft (Rechteck gegen Kreis). Grund: Der Kopf wird teleportiert und würde den Ball bei schnellen Schwüngen sonst überspringen.
+  - [x] Ballgeschwindigkeit = Kopfgeschwindigkeit × Schlagfaktor (1,4), begrenzt auf 4 m/s; Richtung aus Schwungrichtung (40 %) und Kontaktnormale (60 %); gesetzt über `PhysicsMotionComponent` statt `applyLinearImpulse`. Treffer von allen Seiten möglich.
+  - [x] Kurze Sperrzeit (~0,3 s) gegen Doppeltreffer.
+  - [x] Schläge nur im Zustand `aiming` zulassen; danach Zustand `ballRolling`.
+  - [x] Vorgezogen aus Phase 7 (vereinfacht): Ruhe-Erkennung (zurück zu `aiming`), Schlagzähler und Zurücksetzen mit Strafschlag, falls der Ball von der Bahn fällt.
 - [ ] **Optional (nur Gerät):** Putter direkt an die rechte Hand koppeln (ARKit `HandTrackingProvider`, `NSHandsTrackingUsageDescription`). Der Drag-Modus bleibt als Standard und für den Simulator erhalten.
+- [x] Schlagen, Ausrollen und Abprallen im Simulator testen; Physik-Werte bei Bedarf in `BallPhysicsConfig` anpassen. *(im Simulator geprüft, Startwerte passen)*
 
 **Ergebnis:** Der Ball lässt sich auf Gerät und Simulator schlagen, rollt aus, prallt an Banden ab und verlässt die Bahn nicht durch Tunneling.
 
@@ -238,9 +242,9 @@ Aufgaben:
 
 Aufgaben:
 - [ ] **`BallMonitorSystem`** (eigenes RealityKit-`System`), das jeden Frame prüft:
-  - [ ] **Ruhe-Erkennung:** Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
+  - [x] **Ruhe-Erkennung:** *(vereinfacht in `GameManager.update` umgesetzt; Umzug ins `BallMonitorSystem` offen)* Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
   - [ ] **Einloch-Erkennung:** Horizontaler Abstand zur Lochmitte < (Lochradius − ½ Ballradius) **und** Geschwindigkeit < ~1,0 m/s → Ball einlochen. Schneller → Ball rollt über das Loch, mit kleiner Ablenkung als „Lip-out“.
-  - [ ] **Aus-Erkennung:** Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
+  - [ ] **Aus-Erkennung:** *(Absturz unter die Bahn + Strafschlag bereits umgesetzt; Prüfung der Bahngrenzen offen)* Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
 - [ ] **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
 - [ ] **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis.
 - [ ] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, an der Glaswand bzw. auf einem Monitor-Gestell platziert. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament.
@@ -451,7 +455,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Gestenzuordnung | Jede Drag-Geste per `.targetedToEntity(_:)` auf ihr Objekt (Hebelgriff, Putter) beschränkt |
 | Auslösung | Winkel ≥ ~60°, `hasTriggered` pro Zyklus |
 | Reset | Zweiter Hebelzug setzt Setup, Winkel und Zustand zurück – kein extra Button |
-| Ballphysik | RealityKit-Physik: Ball dynamisch, Fläche/Banden/Glas statisch, Putterkopf als Trigger; Impuls per Code |
+| Ballphysik | RealityKit-Physik: Ball dynamisch, Fläche/Banden/Glas statisch, Putter nur als Trigger-Greifbereich; Treffer per Swept-Test, Ballgeschwindigkeit per Code |
 | Einlochen | Logische Erkennung (Abstand + Geschwindigkeit) statt echter Lochgeometrie, plus Einsink-Animation |
 | Kopplung | Spiellogik → `GameEvent` → Labor/UI; Labor-Komponenten greifen nie direkt in die Spiellogik ein |
 | Fun-Feature | Seismischer Putt: ≤ 25 cm, 1× pro Bahn, zählt als Schlag, nicht garantiert erfolgreich |

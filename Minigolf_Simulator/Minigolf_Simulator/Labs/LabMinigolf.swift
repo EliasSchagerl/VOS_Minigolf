@@ -5,7 +5,8 @@
 //  Subtitle: Mixed-Reality Minigolf
 //
 //  Description: Start-Hebel („Experiment starten“) seitlich vor dem Spieler. Ein Zug bis 60° startet
-//  das Experiment (Bahn mit Ball, Loch und Putter erscheint), der nächste Zug setzt zurück.
+//  das Experiment (Bahn mit Banden, Ball, Loch und Putter erscheint), der nächste Zug setzt zurück.
+//  Der Putter wird per Drag bewegt und schlägt den Ball.
 //
 //  Type: Mixed Immersive Space
 //
@@ -24,7 +25,9 @@ struct LabMinigolf: View {
 
     @State private var game = GameManager()
     @State private var leverInteraction = LeverInteraction(lever: LeverEntity())
+    @State private var putterInteraction = PutterInteraction()
     @State private var confetti = ConfettiEntity()
+    @State private var updateSubscription: EventSubscription?
 
     var body: some View {
         RealityView { content in
@@ -44,27 +47,51 @@ struct LabMinigolf: View {
             setupRoot.addChild(confetti)
             content.add(setupRoot)
 
-            // Verdrahtung: Hebel → GameManager → Ereignisse → Effekte.
+            // Verdrahtung: Eingaben → GameManager → Ereignisse → Effekte/Interaktionen.
             game.attach(to: setupRoot)
             leverInteraction.onPull = { [game] in
                 game.leverPulled()
             }
-            game.subscribe { [confetti] event in
-                if case .experimentStarted = event {
+            putterInteraction.canStrike = { [game] in
+                game.canStrike
+            }
+            putterInteraction.onStrike = { [game] velocity in
+                game.strike(ballVelocity: velocity)
+            }
+            game.subscribe { [game, confetti, putterInteraction] event in
+                switch event {
+                case .experimentStarted:
                     confetti.burst()
+                    putterInteraction.attach(game.course)
+                case .reset:
+                    putterInteraction.attach(nil)
+                default:
+                    break
                 }
+            }
+
+            // Ruhe- und Absturz-Erkennung des Balls pro Frame.
+            updateSubscription = content.subscribe(to: SceneEvents.Update.self) { [game] event in
+                game.update(deltaTime: event.deltaTime)
             }
         }
         .gesture(leverInteraction.gesture)
+        .simultaneousGesture(putterInteraction.gesture)
         .ornament(attachmentAnchor: .scene(.bottomFront)) {
             VStack {
                 Text(game.attempt > 0 ? "Minigolf – Versuch #\(game.attempt)" : "Minigolf")
                     .font(.title3)
                 Text(game.state.statusText)
                     .font(.caption)
-                Text("Winkel: \(Int((leverInteraction.displayAngle * 180 / .pi).rounded()))° / 60°")
-                    .font(.caption)
-                    .monospacedDigit()
+                if game.state.hasCourse {
+                    Text("Schläge: \(game.strokes)  ·  Schlägerkopf: \(String(format: "%.2f", putterInteraction.headSpeed)) m/s")
+                        .font(.caption)
+                        .monospacedDigit()
+                } else {
+                    Text("Winkel: \(Int((leverInteraction.displayAngle * 180 / .pi).rounded()))° / 60°")
+                        .font(.caption)
+                        .monospacedDigit()
+                }
             }
             .padding()
             .glassBackgroundEffect()

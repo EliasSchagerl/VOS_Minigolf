@@ -33,6 +33,8 @@ final class GolfSurfaceEntity: Entity {
         )
         turf.name = "turf"
         turf.position = [0, Self.thickness / 2, 0]
+        turf.components.set(CollisionComponent(shapes: [.generateBox(width: Self.width, height: Self.thickness, depth: Self.length)]))
+        turf.components.set(PhysicsBodyComponent(massProperties: .default, material: BallPhysicsConfig.turfMaterial, mode: .static))
         addChild(turf)
     }
 }

@@ -2,7 +2,7 @@
 //  CourseBuilder.swift
 //  Minigolf_Simulator
 //
-//  Baut das Minigolf-Setup (Spielfläche, Ball, Loch, Putter) in einer festen Anordnung.
+//  Baut das Minigolf-Setup (Spielfläche, Banden, Ball, Loch, Putter) in einer festen Anordnung.
 //  Alle Teile hängen unter einer gemeinsamen Gruppe, die als Ganzes hinzugefügt
 //  und beim Reset wieder entfernt wird.
 //
@@ -39,31 +39,72 @@ enum CourseBuilder {
 
     // MARK: - Aufbau
 
+    /// Höhe der Rasenoberfläche relativ zur Bahn-Gruppe.
+    static var turfTopY: Float { surfaceCenter.y + GolfSurfaceEntity.topY }
+
+    /// Startposition des Balls (Mitte) relativ zur Bahn-Gruppe.
+    static var ballStartPosition: SIMD3<Float> {
+        [ballXZ.x, turfTopY + GolfBallEntity.radius, ballXZ.y]
+    }
+
+    /// Bereich, in dem sich der Schlägerkopf bewegen darf (X/Z, relativ zur Bahn-Gruppe),
+    /// damit der Putter nicht durch die Banden fährt.
+    static var clubBounds: (min: SIMD2<Float>, max: SIMD2<Float>) {
+        let halfW = GolfSurfaceEntity.width / 2 - GolfClubEntity.headSize.x / 2
+        let halfL = GolfSurfaceEntity.length / 2 - GolfClubEntity.headSize.z / 2
+        return ([surfaceCenter.x - halfW, surfaceCenter.z - halfL],
+                [surfaceCenter.x + halfW, surfaceCenter.z + halfL])
+    }
+
     /// Erzeugt die komplette Bahn als eine Gruppe.
-    static func makeCourse() -> Entity {
-        let course = Entity()
-        course.name = groupName
+    static func makeCourse() -> Course {
+        let root = Entity()
+        root.name = groupName
 
         let surface = GolfSurfaceEntity()
         surface.position = surfaceCenter
-        course.addChild(surface)
+        root.addChild(surface)
 
-        let topY = surfaceCenter.y + GolfSurfaceEntity.topY
+        let borders = GolfBorderEntity()
+        borders.position = surfaceCenter
+        root.addChild(borders)
 
         let hole = GolfHoleEntity()
-        hole.position = [holeXZ.x, topY, holeXZ.y]
-        course.addChild(hole)
+        hole.position = [holeXZ.x, turfTopY, holeXZ.y]
+        root.addChild(hole)
 
         let ball = GolfBallEntity()
-        ball.position = [ballXZ.x, topY + GolfBallEntity.radius, ballXZ.y]
-        course.addChild(ball)
+        ball.position = ballStartPosition
+        root.addChild(ball)
 
         // Putter steht hinter dem Ball (zum Spieler hin), Schlagfläche Richtung Loch.
         let club = GolfClubEntity()
         let clubZ = ballXZ.y + GolfBallEntity.radius + clubGap + GolfClubEntity.headSize.z / 2
-        club.position = [ballXZ.x, topY, clubZ]
-        course.addChild(club)
+        club.position = [ballXZ.x, turfTopY, clubZ]
+        root.addChild(club)
 
-        return course
+        return Course(root: root, surface: surface, borders: borders, hole: hole, ball: ball, club: club)
+    }
+}
+
+/// Eine erzeugte Bahn mit direkten Verweisen auf ihre Teile.
+@MainActor
+final class Course {
+    /// Gruppe, die als Ganzes hinzugefügt und entfernt wird. Bezugsraum für alle Positionen.
+    let root: Entity
+    let surface: GolfSurfaceEntity
+    let borders: GolfBorderEntity
+    let hole: GolfHoleEntity
+    let ball: GolfBallEntity
+    let club: GolfClubEntity
+
+    init(root: Entity, surface: GolfSurfaceEntity, borders: GolfBorderEntity,
+         hole: GolfHoleEntity, ball: GolfBallEntity, club: GolfClubEntity) {
+        self.root = root
+        self.surface = surface
+        self.borders = borders
+        self.hole = hole
+        self.ball = ball
+        self.club = club
     }
 }

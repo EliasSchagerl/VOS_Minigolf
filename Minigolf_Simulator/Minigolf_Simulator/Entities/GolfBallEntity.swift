@@ -3,7 +3,11 @@
 //  Minigolf_Simulator
 //
 //  Golfball als Sphere in realistischer Größe (Ø 42,7 mm).
-//  Ursprung: Ballmitte. Physik folgt in Phase 6.
+//  Ursprung: Ballmitte.
+//
+//  Die Physik wird erst mit `enablePhysics()` eingeschaltet, nachdem die Bahn fertig
+//  eingeblendet ist – sonst würde der Ball während der Skalier-Animation durch die
+//  noch flache Bahn fallen.
 //
 
 import RealityKit
@@ -25,5 +29,44 @@ final class GolfBallEntity: Entity {
         )
         ball.name = "ballModel"
         addChild(ball)
+
+        components.set(CollisionComponent(shapes: [.generateSphere(radius: Self.radius)]))
+    }
+
+    // MARK: - Physik
+
+    /// Macht den Ball zu einem dynamischen Physikkörper.
+    func enablePhysics() {
+        var body = PhysicsBodyComponent(
+            massProperties: .init(mass: BallPhysicsConfig.ballMass),
+            material: BallPhysicsConfig.ballMaterial,
+            mode: .dynamic
+        )
+        body.linearDamping = BallPhysicsConfig.ballLinearDamping
+        body.angularDamping = BallPhysicsConfig.ballAngularDamping
+        // Schnelle Schläge dürfen nicht durch die Banden tunneln.
+        body.isContinuousCollisionDetectionEnabled = true
+        components.set(body)
+        components.set(PhysicsMotionComponent())
+    }
+
+    /// Aktuelle Geschwindigkeit (Raum der Physiksimulation).
+    var velocity: SIMD3<Float> {
+        components[PhysicsMotionComponent.self]?.linearVelocity ?? .zero
+    }
+
+    /// Setzt die Ballgeschwindigkeit direkt (Schlag).
+    func launch(velocity: SIMD3<Float>) {
+        var motion = components[PhysicsMotionComponent.self] ?? PhysicsMotionComponent()
+        motion.linearVelocity = velocity
+        components.set(motion)
+    }
+
+    /// Hält den Ball an und setzt ihn an eine Position (relativ zu `reference`).
+    func stop(at position: SIMD3<Float>? = nil, relativeTo reference: Entity? = nil) {
+        components.set(PhysicsMotionComponent())
+        if let position {
+            setPosition(position, relativeTo: reference)
+        }
     }
 }

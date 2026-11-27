@@ -6,7 +6,7 @@
 //
 //  Ursprung: Mitte der Unterseite des Schlägerkopfs. Die Schlagfläche zeigt nach −Z,
 //  der Schaft neigt sich leicht nach +Z (zum Spieler), damit der Griff erreichbar ist.
-//  In Phase 6 wird der Schlägerkopf zum Kollisions-Trigger für den Schlag.
+//  Der Schläger ist per Drag greifbar; den Schlag berechnet `PutterInteraction`.
 //
 
 import RealityKit
@@ -60,5 +60,37 @@ final class GolfClubEntity: Entity {
         grip.name = "clubGrip"
         grip.position = [0, Self.shaftLength - gripLength / 2, 0]
         hosel.addChild(grip)
+
+        makeGrabbable()
+    }
+
+    /// Greifbereich für die Drag-Geste: großzügige Formen um Kopf und Schaft.
+    /// Als `.trigger`, damit der Schläger den Ball nie physikalisch schiebt –
+    /// der Schlag wird ausschließlich in `PutterInteraction` berechnet.
+    private func makeGrabbable() {
+        let tilt = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])
+        let shaftCenter = SIMD3<Float>(0, Self.headSize.y, 0) + tilt.act([0, Self.shaftLength / 2, 0])
+
+        components.set(CollisionComponent(
+            shapes: [
+                .generateBox(size: Self.headSize + [0.03, 0.03, 0.03])
+                    .offsetBy(translation: [0, Self.headSize.y / 2, 0]),
+                .generateBox(size: [0.06, Self.shaftLength, 0.06])
+                    .offsetBy(rotation: tilt, translation: shaftCenter)
+            ],
+            mode: .trigger
+        ))
+        components.set(InputTargetComponent())
+        components.set(HoverEffectComponent())
+    }
+
+    /// `true`, wenn `entity` dieser Schläger oder ein Teil davon ist.
+    func contains(_ entity: Entity) -> Bool {
+        var current: Entity? = entity
+        while let candidate = current {
+            if candidate === self { return true }
+            current = candidate.parent
+        }
+        return false
     }
 }
