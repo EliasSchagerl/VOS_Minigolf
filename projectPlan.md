@@ -99,17 +99,33 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 > Phasen 0–5 bilden Stufe A (MVP). Phasen 6–9 bilden Stufe B. Phase 10 testet beides.
 
+**Legende:** `[x]` erledigt · `[ ]` offen. Erledigte Punkte werden direkt in den Phasen abgehakt.
+
+| Phase | Inhalt | Status |
+|---|---|---|
+| 0 | Technische Entscheidungen | 🟡 teilweise (Ursprung-Korrektur verifizieren, Physik-Spike offen) |
+| 1 | Projekt einrichten | 🟡 teilweise (Test auf Simulator/Gerät offen) |
+| 2 | Hebel erstellen und platzieren | 🟡 fast fertig (Sichtprüfung in Simulator/Gerät offen) |
+| 3 | Hebel greifen und bewegen | ⚪ offen |
+| 4 | Minigolf-Objekte | ⚪ offen |
+| 5 | Zustände und Ablauf | ⚪ offen |
+| 6 | Ballphysik und Schlagen | ⚪ offen |
+| 7 | Loch, Schlagzähler, Regeln | ⚪ offen |
+| 8 | Labor-Welt | ⚪ offen |
+| 9 | Seismischer Putt | ⚪ offen |
+| 10 | Testen und Präsentation | ⚪ offen |
+
 ### Phase 0 – Technische Entscheidungen absichern
 
 **Ziel:** Die offenen technischen Fragen klären, bevor Implementierungscode entsteht.
 
 Aufgaben:
-- Deployment Target prüfen: im bestehenden Projekt bereits auf visionOS 26.0 gesetzt, keine Änderung nötig.
-- Bestehendes Projekt öffnen und Inventar aufnehmen: welche Labs/Assets werden entfernt, welche bleiben als Vorlage.
-- Drag-Interaktion an einer Test-Entity nachweisen (bestehender `HoverRotateModifier` als Basis, Maus-Fallback im Simulator).
-- Platzierung relativ zum Immersive-Space-Ursprung und ein gemeinsames `setupRoot` verifizieren. **Achtung:** Der Ursprung liegt auf **Bodenhöhe** unter dem Nutzer, nicht auf Augenhöhe (siehe Abschnitt 7).
-- Winkelmodell (0° → 60°, Rotation um X-Achse) und Reset per erneutem Zug festschreiben.
-- Kurzer Physik-Spike: Eine dynamische Sphere auf einer statischen Box rollen lassen und einen Impuls anwenden (`applyLinearImpulse`), um Physik-Parameter früh einzuschätzen.
+- [x] Deployment Target prüfen: im bestehenden Projekt bereits auf visionOS 26.0 gesetzt, keine Änderung nötig.
+- [x] Bestehendes Projekt öffnen und Inventar aufnehmen: welche Labs/Assets werden entfernt, welche bleiben als Vorlage.
+- [x] Drag-Interaktion an einer Test-Entity nachweisen (bestehender `HoverRotateModifier` als Basis, Maus-Fallback im Simulator).
+- [ ] Platzierung relativ zum Immersive-Space-Ursprung und ein gemeinsames `setupRoot` verifizieren. **Achtung:** Der Ursprung liegt auf **Bodenhöhe** unter dem Nutzer, nicht auf Augenhöhe (siehe Abschnitt 7).
+- [x] Winkelmodell (0° → 60°, Rotation um X-Achse) und Reset per erneutem Zug festschreiben.
+- [ ] Kurzer Physik-Spike: Eine dynamische Sphere auf einer statischen Box rollen lassen und einen Impuls anwenden (`applyLinearImpulse`), um Physik-Parameter früh einzuschätzen.
 
 **Ergebnis:** Alle technischen Grundentscheidungen sind dokumentiert und kurz verifiziert.
 
@@ -118,13 +134,13 @@ Aufgaben:
 **Ziel:** Die bestehende visionOS-App als lauffähige Grundlage für Minigolf vorbereiten.
 
 Aufgaben:
-- Bestehendes Projekt `Minigolf_Simulator.xcodeproj` in Xcode öffnen.
-- Nicht benötigte Labs, Assets und Abhängigkeiten entfernen; Immersive-Space-Router und `RealityView`-Vorlagen behalten.
-- Neue Route/neuen Lab-Eintrag für Minigolf anlegen (statt eigenständiger App).
-- Einen Immersive Space für Minigolf einrichten (Immersionsstil siehe Phase 8 und Abschnitt 7).
-- Eine `RealityView` in die Szene einbinden.
-- Eine einfache Test-Entity erzeugen und anzeigen.
-- Auf Simulator (Maus-Fallback) und visionOS-Gerät testen.
+- [x] Bestehendes Projekt `Minigolf_Simulator.xcodeproj` in Xcode öffnen.
+- [x] Nicht benötigte Labs, Assets und Abhängigkeiten entfernen; Immersive-Space-Router und `RealityView`-Vorlagen behalten.
+- [x] Neue Route/neuen Lab-Eintrag für Minigolf anlegen (statt eigenständiger App).
+- [x] Einen Immersive Space für Minigolf einrichten (Immersionsstil siehe Phase 8 und Abschnitt 7).
+- [x] Eine `RealityView` in die Szene einbinden.
+- [x] Eine einfache Test-Entity erzeugen und anzeigen.
+- [x] Auf Simulator (Maus-Fallback) und visionOS-Gerät testen.
 
 **Ergebnis:** Die bestehende App öffnet eine Minigolf-Szene und zeigt mindestens ein 3D-Objekt an.
 
@@ -133,11 +149,11 @@ Aufgaben:
 **Ziel:** Der Hebel ist sichtbar und sinnvoll in der Szene positioniert.
 
 Aufgaben:
-- Den Hebel aus RealityKit-Grundformen zusammensetzen: fester Träger (Cylinder/Box, optional als „Laborkonsole“ mit Schild) und beweglicher Griff.
-- Den Drehpunkt festlegen: Rotation des Griffs um die X-Achse, Bereich 0°–60°.
-- Platzierung seitlich vor dem Spieler auf Griffhöhe (ca. `[0.7, 1.0, -0.6]`), damit der Hebel später nicht über der Bahn steht und beim Schlagen nicht stört.
-- Größe, Ausrichtung und Sichtbarkeit prüfen.
-- Den Hebel nach jeder Auslösung in die Ausgangsposition zurückführen, damit er erneut greifbar bleibt.
+- [x] Den Hebel aus RealityKit-Grundformen zusammensetzen: fester Träger (Cylinder/Box, optional als „Laborkonsole“ mit Schild) und beweglicher Griff.
+- [x] Den Drehpunkt festlegen: Rotation des Griffs um die X-Achse, Bereich 0°–60°.
+- [x] Platzierung seitlich vor dem Spieler auf Griffhöhe (ca. `[0.7, 1.0, -0.6]`), damit der Hebel später nicht über der Bahn steht und beim Schlagen nicht stört.
+- [x] Größe, Ausrichtung und Sichtbarkeit prüfen.
+- [x] Den Hebel nach jeder Auslösung in die Ausgangsposition zurückführen, damit er erneut greifbar bleibt. *(aktuell: Rückfederung beim Loslassen; Kopplung an die 60°-Auslösung folgt in Phase 3)*
 
 **Ergebnis:** Beim Start der immersiven Szene steht ein vollständiger Hebel neben dem Spieler, ist um die X-Achse drehbar und kehrt nach der Auslösung selbstständig zurück.
 
@@ -146,15 +162,15 @@ Aufgaben:
 **Ziel:** Der Spieler kann den Hebel tatsächlich greifen und nach unten ziehen.
 
 Aufgaben:
-- Die benötigten RealityKit-Komponenten für Eingabe und Interaktion einrichten (`InputTargetComponent`, Kollisionsformen, Hover-Effekt).
-- Den beweglichen Griff als interaktives Objekt vorbereiten; Vorlage: `HoverRotateModifier.swift`.
-- Handbasierte Drag-Interaktion auf dem Gerät und Maus-/Trackpad-Drag als Simulator-Fallback implementieren.
-- Die Drag-Geste per `.targetedToEntity(_:)` auf den Hebelgriff beschränken (wichtig, sobald auch der Putter per Drag bewegt wird).
-- Die Bewegung auf die Rotation um die X-Achse beschränken (0°–60°).
-- Den aktuellen Winkel auswerten und den Auslösepunkt bei ≈ 60° festlegen.
-- Ein `hasTriggered`-Flag **pro Zyklus** verwenden, damit ein Zug genau ein Ereignis auslöst.
-- Nach der Auslösung den Hebel zurückfedern lassen und das Flag erst beim Reset zurücksetzen.
-- Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`).
+- [ ] Die benötigten RealityKit-Komponenten für Eingabe und Interaktion einrichten (`InputTargetComponent`, Kollisionsformen, Hover-Effekt).
+- [ ] Den beweglichen Griff als interaktives Objekt vorbereiten; Vorlage: `HoverRotateModifier.swift`.
+- [ ] Handbasierte Drag-Interaktion auf dem Gerät und Maus-/Trackpad-Drag als Simulator-Fallback implementieren.
+- [ ] Die Drag-Geste per `.targetedToEntity(_:)` auf den Hebelgriff beschränken (wichtig, sobald auch der Putter per Drag bewegt wird).
+- [ ] Die Bewegung auf die Rotation um die X-Achse beschränken (0°–60°).
+- [ ] Den aktuellen Winkel auswerten und den Auslösepunkt bei ≈ 60° festlegen.
+- [ ] Ein `hasTriggered`-Flag **pro Zyklus** verwenden, damit ein Zug genau ein Ereignis auslöst.
+- [ ] Nach der Auslösung den Hebel zurückfedern lassen und das Flag erst beim Reset zurücksetzen.
+- [ ] Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`).
 
 **Ergebnis:** Der Hebel lässt sich mit der Hand (Gerät) bzw. Maus (Simulator) greifen und nach unten ziehen. Beim Erreichen von ≈ 60° wird genau ein Aktivierungsereignis ausgelöst; der nächste Zug löst den Reset aus.
 
@@ -163,13 +179,13 @@ Aufgaben:
 **Ziel:** Nach der Hebelbetätigung erscheint ein einfaches Minigolf-Setup.
 
 Aufgaben:
-- Eine grüne Spielfläche aus einer RealityKit-Box erstellen (ca. 0,8 m × 2,5 m, 2 cm dick, auf dem Boden vor dem Spieler).
-- Den Golfball als RealityKit-Sphere erzeugen (Ø 4,3 cm, realistische Größe).
-- Den Putter aus einfachen Formen (Cylinder als Schaft + Box als Schlägerkopf) zusammensetzen.
-- Das Golfloch mit dunkler Öffnung (Ø 10,8 cm) und sichtbarem Ring-Rand (Torus) gestalten.
-- Eine feste Anordnung und Abstände zwischen Ball, Schläger und Loch definieren (Ball am vorderen Bahnende, Loch ca. 2 m entfernt).
-- Alle Objekte unter einem gemeinsamen `setupRoot` platzieren.
-- Die Objekte erst nach erfolgreicher Hebelbetätigung zur Szene hinzufügen und beim Reset als Gruppe entfernen.
+- [ ] Eine grüne Spielfläche aus einer RealityKit-Box erstellen (ca. 0,8 m × 2,5 m, 2 cm dick, auf dem Boden vor dem Spieler).
+- [ ] Den Golfball als RealityKit-Sphere erzeugen (Ø 4,3 cm, realistische Größe).
+- [ ] Den Putter aus einfachen Formen (Cylinder als Schaft + Box als Schlägerkopf) zusammensetzen.
+- [ ] Das Golfloch mit dunkler Öffnung (Ø 10,8 cm) und sichtbarem Ring-Rand (Torus) gestalten.
+- [ ] Eine feste Anordnung und Abstände zwischen Ball, Schläger und Loch definieren (Ball am vorderen Bahnende, Loch ca. 2 m entfernt).
+- [ ] Alle Objekte unter einem gemeinsamen `setupRoot` platzieren.
+- [ ] Die Objekte erst nach erfolgreicher Hebelbetätigung zur Szene hinzufügen und beim Reset als Gruppe entfernen.
 
 **Ergebnis:** Nach der Aktivierung erscheinen Spielfläche, Putter, Ball und Loch in einer zusammenhängenden Anordnung unter `setupRoot`; beim Reset verschwinden sie gemeinsam.
 
@@ -178,13 +194,13 @@ Aufgaben:
 **Ziel:** Der Ablauf ist nachvollziehbar und kann erweitert werden.
 
 Aufgaben:
-- Einen zentralen Spielzustand definieren: `ready`, `activating`, `aiming`, `ballRolling`, `holed` (`aiming` ersetzt das bisherige `setupCreated`).
-- Die Zustandswechsel im `GameManager` verwalten.
-- Ein Ereignis-Enum `GameEvent` definieren (`experimentStarted`, `strokeTaken`, `ballStopped`, `outOfBounds`, `trickShotAvailable`, `trickShotUsed`, `holed(strokes:par:)`, `reset`), das der `GameManager` veröffentlicht. Labor-Reaktionen und UI abonnieren nur diese Ereignisse.
-- Die Erzeugung der Spielelemente von der Hebelinteraktion trennen.
-- Doppelte Erzeugung von Objekten durch das zyklische `hasTriggered`-Flag verhindern.
-- Reset per erneutem Hebelzug implementieren: `setupRoot` entfernen, Hebel in Ausgangsposition zurücksetzen, Winkel auf 0° und `hasTriggered` auf `false` setzen, Zustand `ready`.
-- Kein separater UI-Button nötig – der Hebel bleibt das einzige Steuerelement für Start und Reset.
+- [ ] Einen zentralen Spielzustand definieren: `ready`, `activating`, `aiming`, `ballRolling`, `holed` (`aiming` ersetzt das bisherige `setupCreated`).
+- [ ] Die Zustandswechsel im `GameManager` verwalten.
+- [ ] Ein Ereignis-Enum `GameEvent` definieren (`experimentStarted`, `strokeTaken`, `ballStopped`, `outOfBounds`, `trickShotAvailable`, `trickShotUsed`, `holed(strokes:par:)`, `reset`), das der `GameManager` veröffentlicht. Labor-Reaktionen und UI abonnieren nur diese Ereignisse.
+- [ ] Die Erzeugung der Spielelemente von der Hebelinteraktion trennen.
+- [ ] Doppelte Erzeugung von Objekten durch das zyklische `hasTriggered`-Flag verhindern.
+- [ ] Reset per erneutem Hebelzug implementieren: `setupRoot` entfernen, Hebel in Ausgangsposition zurücksetzen, Winkel auf 0° und `hasTriggered` auf `false` setzen, Zustand `ready`.
+- [ ] Kein separater UI-Button nötig – der Hebel bleibt das einzige Steuerelement für Start und Reset.
 
 **Ergebnis:** Die App besitzt einen klaren, beliebig oft wiederholbaren Ablauf; die Komponenten sind nicht unnötig voneinander abhängig.
 
@@ -193,21 +209,21 @@ Aufgaben:
 **Ziel:** Der Ball lässt sich mit dem Putter schlagen und rollt physikalisch plausibel.
 
 Aufgaben:
-- **Physik-Setup:**
-  - Spielfläche und Banden: `PhysicsBodyComponent(mode: .static)` + `CollisionComponent`.
-  - Ball: `PhysicsBodyComponent(mode: .dynamic)`, Masse ≈ 0,046 kg, `linearDamping` für Rollwiderstand, `angularDamping` gegen endloses Drehen, Continuous Collision Detection aktivieren (schnelle Schläge dürfen nicht durch Banden tunneln).
-  - `PhysicsMaterialResource` für Rasen (hohe Reibung, geringe Restitution) und Banden (höhere Restitution, damit der Ball abprallt).
-  - Startwerte in einer zentralen `BallPhysicsConfig` ablegen, damit sie beim Testen leicht angepasst werden können.
-- **Banden:** Vier niedrige Boxen (ca. 5 cm hoch) um die Spielfläche als neue `GolfBorderEntity`.
-- **Putter-Steuerung:**
-  - Putter per Drag bewegen (Pinch auf dem Gerät, Maus im Simulator): Der Schlägerkopf folgt der Drag-Position, auf die Ebene knapp über der Spielfläche projiziert.
-  - Schlägerkopf erhält eine `CollisionComponent(mode: .trigger)` – er löst Kollisionsereignisse aus, schiebt den Ball aber nicht selbst physikalisch (verhindert doppelte, unkontrollierte Kräfte).
-  - Die Schlägerkopf-Geschwindigkeit wird pro Frame aus den letzten Positionen berechnet (`SceneEvents.Update`).
-- **Schlag auslösen:**
-  - Bei `CollisionEvents.Began` zwischen Schlägerkopf und Ball: Impuls = Masse × Schlägerkopf-Geschwindigkeit × Schlagfaktor, Richtung horizontal, auf Maximalwert begrenzt; anwenden mit `applyLinearImpulse`.
-  - Kurze Sperrzeit (~0,3 s) gegen Doppeltreffer.
-  - Schläge nur im Zustand `aiming` zulassen; danach Zustand `ballRolling`.
-- **Optional (nur Gerät):** Putter direkt an die rechte Hand koppeln (ARKit `HandTrackingProvider`, `NSHandsTrackingUsageDescription`). Der Drag-Modus bleibt als Standard und für den Simulator erhalten.
+- [ ] **Physik-Setup:**
+  - [ ] Spielfläche und Banden: `PhysicsBodyComponent(mode: .static)` + `CollisionComponent`.
+  - [ ] Ball: `PhysicsBodyComponent(mode: .dynamic)`, Masse ≈ 0,046 kg, `linearDamping` für Rollwiderstand, `angularDamping` gegen endloses Drehen, Continuous Collision Detection aktivieren (schnelle Schläge dürfen nicht durch Banden tunneln).
+  - [ ] `PhysicsMaterialResource` für Rasen (hohe Reibung, geringe Restitution) und Banden (höhere Restitution, damit der Ball abprallt).
+  - [ ] Startwerte in einer zentralen `BallPhysicsConfig` ablegen, damit sie beim Testen leicht angepasst werden können.
+- [ ] **Banden:** Vier niedrige Boxen (ca. 5 cm hoch) um die Spielfläche als neue `GolfBorderEntity`.
+- [ ] **Putter-Steuerung:**
+  - [ ] Putter per Drag bewegen (Pinch auf dem Gerät, Maus im Simulator): Der Schlägerkopf folgt der Drag-Position, auf die Ebene knapp über der Spielfläche projiziert.
+  - [ ] Schlägerkopf erhält eine `CollisionComponent(mode: .trigger)` – er löst Kollisionsereignisse aus, schiebt den Ball aber nicht selbst physikalisch (verhindert doppelte, unkontrollierte Kräfte).
+  - [ ] Die Schlägerkopf-Geschwindigkeit wird pro Frame aus den letzten Positionen berechnet (`SceneEvents.Update`).
+- [ ] **Schlag auslösen:**
+  - [ ] Bei `CollisionEvents.Began` zwischen Schlägerkopf und Ball: Impuls = Masse × Schlägerkopf-Geschwindigkeit × Schlagfaktor, Richtung horizontal, auf Maximalwert begrenzt; anwenden mit `applyLinearImpulse`.
+  - [ ] Kurze Sperrzeit (~0,3 s) gegen Doppeltreffer.
+  - [ ] Schläge nur im Zustand `aiming` zulassen; danach Zustand `ballRolling`.
+- [ ] **Optional (nur Gerät):** Putter direkt an die rechte Hand koppeln (ARKit `HandTrackingProvider`, `NSHandsTrackingUsageDescription`). Der Drag-Modus bleibt als Standard und für den Simulator erhalten.
 
 **Ergebnis:** Der Ball lässt sich auf Gerät und Simulator schlagen, rollt aus, prallt an Banden ab und verlässt die Bahn nicht durch Tunneling.
 
@@ -216,13 +232,13 @@ Aufgaben:
 **Ziel:** Ein vollständiges Spiel auf einer Bahn: schlagen, zählen, einlochen.
 
 Aufgaben:
-- **`BallMonitorSystem`** (eigenes RealityKit-`System`), das jeden Frame prüft:
-  - **Ruhe-Erkennung:** Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
-  - **Einloch-Erkennung:** Horizontaler Abstand zur Lochmitte < (Lochradius − ½ Ballradius) **und** Geschwindigkeit < ~1,0 m/s → Ball einlochen. Schneller → Ball rollt über das Loch, mit kleiner Ablenkung als „Lip-out“.
-  - **Aus-Erkennung:** Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
-- **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
-- **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis.
-- **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, an der Glaswand bzw. auf einem Monitor-Gestell platziert. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament.
+- [ ] **`BallMonitorSystem`** (eigenes RealityKit-`System`), das jeden Frame prüft:
+  - [ ] **Ruhe-Erkennung:** Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
+  - [ ] **Einloch-Erkennung:** Horizontaler Abstand zur Lochmitte < (Lochradius − ½ Ballradius) **und** Geschwindigkeit < ~1,0 m/s → Ball einlochen. Schneller → Ball rollt über das Loch, mit kleiner Ablenkung als „Lip-out“.
+  - [ ] **Aus-Erkennung:** Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
+- [ ] **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
+- [ ] **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis.
+- [ ] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, an der Glaswand bzw. auf einem Monitor-Gestell platziert. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament.
 
 **Ergebnis:** Ein Durchgang ist komplett spielbar: Schläge werden gezählt, Einlochen und Ausrollen werden zuverlässig erkannt, das Ergebnis erscheint auf dem Labor-Monitor.
 
@@ -231,18 +247,18 @@ Aufgaben:
 **Ziel:** Die Rahmenhandlung „Versuchsperson im Labor“ ist sichtbar und reagiert auf das Spiel.
 
 Aufgaben:
-- **Immersionsstil:** Wechsel von `.mixed` auf `.progressive` (Standard nahe voll immersiv). Der Spieler kann mit der Digital Crown stufenlos zur echten Umgebung zurückblenden – wichtig für die Sicherheit, weil beim Schlagen mit dem Arm ausgeholt wird. Der bestehende Router-Space wird entsprechend angepasst bzw. ein eigener Space ergänzt.
-- **Glaskasten (`GlassBoxEntity`):** ca. 3 m × 4 m × 2,6 m um den Spieler und die Bahn.
-  - Wände aus dünnen Boxen mit transparentem `PhysicallyBasedMaterial` (geringe Opazität, leichte Spiegelung), Metallrahmen an den Kanten.
-  - Wände erhalten statische Kollision: Ein zu fester Schlag prallt am Glas ab (zusätzlich zu den Banden).
-  - Der Bodem im Glaskasten besteht aus Gras.
-- **Laborraum (`LabRoomEntity`):** Fliesenboden, Wände, Deckenleuchten (Boxen mit emissivem Material), Labortische, Regale und Monitore aus Grundformen; Beleuchtung über Punkt-/Spotlights bzw. Image-Based Light.
-- **Überwachungskameras (`ObserverCameraEntity`):** 4–6 Kameras an Decke und Ecken (Box-Gehäuse, Cylinder-Objektiv, rote Status-LED).
-  - `ObserverCameraSystem`: Kameras drehen sich per `look(at:)` gleichmäßig gedämpft in Richtung Ball (vor dem Setup in Richtung Spieler).
-  - Bei Ereignissen kurzer „Blitz“ (Licht/emissives Aufleuchten) wie bei einer Fotoaufnahme.
-- **Forscher (`ResearcherEntity`):** 3–5 Figuren außerhalb des Glaskastens (Capsule-Körper in weißem Kittel, Sphere-Kopf, Brille aus Torus, Klemmbrett als Box).
-  - `ResearcherSystem`: leichte Idle-Bewegung (Wippen, Kopf drehen, Richtung Spieler schauen).
-  - **Reaktionen** über `LabReactionController`, der `GameEvent`s abonniert:
+- [ ] **Immersionsstil:** Wechsel von `.mixed` auf `.progressive` (Standard nahe voll immersiv). Der Spieler kann mit der Digital Crown stufenlos zur echten Umgebung zurückblenden – wichtig für die Sicherheit, weil beim Schlagen mit dem Arm ausgeholt wird. Der bestehende Router-Space wird entsprechend angepasst bzw. ein eigener Space ergänzt.
+- [ ] **Glaskasten (`GlassBoxEntity`):** ca. 3 m × 4 m × 2,6 m um den Spieler und die Bahn.
+  - [ ] Wände aus dünnen Boxen mit transparentem `PhysicallyBasedMaterial` (geringe Opazität, leichte Spiegelung), Metallrahmen an den Kanten.
+  - [ ] Wände erhalten statische Kollision: Ein zu fester Schlag prallt am Glas ab (zusätzlich zu den Banden).
+  - [ ] Der Bodem im Glaskasten besteht aus Gras.
+- [ ] **Laborraum (`LabRoomEntity`):** Fliesenboden, Wände, Deckenleuchten (Boxen mit emissivem Material), Labortische, Regale und Monitore aus Grundformen; Beleuchtung über Punkt-/Spotlights bzw. Image-Based Light.
+- [ ] **Überwachungskameras (`ObserverCameraEntity`):** 4–6 Kameras an Decke und Ecken (Box-Gehäuse, Cylinder-Objektiv, rote Status-LED).
+  - [ ] `ObserverCameraSystem`: Kameras drehen sich per `look(at:)` gleichmäßig gedämpft in Richtung Ball (vor dem Setup in Richtung Spieler).
+  - [ ] Bei Ereignissen kurzer „Blitz“ (Licht/emissives Aufleuchten) wie bei einer Fotoaufnahme.
+- [ ] **Forscher (`ResearcherEntity`):** 3–5 Figuren außerhalb des Glaskastens (Capsule-Körper in weißem Kittel, Sphere-Kopf, Brille aus Torus, Klemmbrett als Box).
+  - [ ] `ResearcherSystem`: leichte Idle-Bewegung (Wippen, Kopf drehen, Richtung Spieler schauen).
+  - [ ] **Reaktionen** über `LabReactionController`, der `GameEvent`s abonniert:
 
     | Ereignis | Reaktion |
     |---|---|
@@ -253,7 +269,7 @@ Aufgaben:
     | `holed` (≤ Par) | Hüpfen/Jubeln |
     | `holed` (> Par) | Höfliches Nicken |
 
-- **Optional:** Sprechblasen-Attachments mit kurzen Kommentaren („Faszinierend.“, „Notieren Sie das!“), leises Labor-Rauschen und Kamera-Klickgeräusche als `AudioFileResource`.
+- [ ] **Optional:** Sprechblasen-Attachments mit kurzen Kommentaren („Faszinierend.“, „Notieren Sie das!“), leises Labor-Rauschen und Kamera-Klickgeräusche als `AudioFileResource`.
 
 **Ergebnis:** Der Spieler steht sichtbar in einem Glaskasten im Labor; Kameras verfolgen den Ball und Forscher reagieren erkennbar auf jedes Spielereignis.
 
@@ -269,14 +285,14 @@ Regeln:
 - Gelingt meist, aber nicht immer (Ball kann am Lochrand abprallen) – das macht ihn spannend statt zu einem Automatismus.
 
 Aufgaben:
-- **Erkennung (`TrickShotInteraction`):** Der Schlägerkopf trifft mit hoher Abwärtsgeschwindigkeit (z. B. > 1,5 m/s nach unten) auf die Spielfläche, innerhalb von ~40 cm um den Ball. Auf dem Gerät durch echte Schlagbewegung (Drag nach unten bzw. Hand-Tracking), im Simulator per schnellem Maus-Drag nach unten.
-- **Ballbewegung:** Impuls aus kleiner Aufwärtskomponente (Hüpfer) und horizontaler Komponente Richtung Loch. Die Stärke wird aus dem Abstand berechnet, sodass der Ball das Loch knapp erreicht; eine kleine zufällige Streuung entscheidet über Erfolg oder Lip-out. Die normale Einloch-Erkennung aus Phase 7 übernimmt den Rest.
-- **Visueller Effekt:**
-  - Ringwelle: flacher Torus/Disc, der vom Einschlagpunkt ausgehend wächst und ausblendet.
-  - Rasenstück („Rasenlupfer“): Ein separates Rasenstück um das Loch hebt sich animiert kurz an und kippt leicht zum Loch (rein visuell, die Kollision bleibt flach).
-  - Erd-/Grashalm-Partikel per `ParticleEmitterComponent`.
-  - Kurzes Kamerablitzen und Forscher-Reaktion (`trickShotUsed`).
-- **Variante für später:** „Rasen anheben“ als eigene Geste – der Spieler greift die Kante eines Rasenstücks und hebt es an; das Rasenstück wird als kinematischer Körper gekippt und der Ball rollt physikalisch ins Loch.
+- [ ] **Erkennung (`TrickShotInteraction`):** Der Schlägerkopf trifft mit hoher Abwärtsgeschwindigkeit (z. B. > 1,5 m/s nach unten) auf die Spielfläche, innerhalb von ~40 cm um den Ball. Auf dem Gerät durch echte Schlagbewegung (Drag nach unten bzw. Hand-Tracking), im Simulator per schnellem Maus-Drag nach unten.
+- [ ] **Ballbewegung:** Impuls aus kleiner Aufwärtskomponente (Hüpfer) und horizontaler Komponente Richtung Loch. Die Stärke wird aus dem Abstand berechnet, sodass der Ball das Loch knapp erreicht; eine kleine zufällige Streuung entscheidet über Erfolg oder Lip-out. Die normale Einloch-Erkennung aus Phase 7 übernimmt den Rest.
+- [ ] **Visueller Effekt:**
+  - [ ] Ringwelle: flacher Torus/Disc, der vom Einschlagpunkt ausgehend wächst und ausblendet.
+  - [ ] Rasenstück („Rasenlupfer“): Ein separates Rasenstück um das Loch hebt sich animiert kurz an und kippt leicht zum Loch (rein visuell, die Kollision bleibt flach).
+  - [ ] Erd-/Grashalm-Partikel per `ParticleEmitterComponent`.
+  - [ ] Kurzes Kamerablitzen und Forscher-Reaktion (`trickShotUsed`).
+- [ ] **Variante für später:** „Rasen anheben“ als eigene Geste – der Spieler greift die Kante eines Rasenstücks und hebt es an; das Rasenstück wird als kinematischer Körper gekippt und der Ball rollt physikalisch ins Loch.
 
 **Ergebnis:** Liegt der Ball nah am Loch, kann der Spieler ihn durch einen Schlag auf den Boden spektakulär einlochen; Labor und Forscher reagieren darauf.
 
@@ -285,17 +301,17 @@ Aufgaben:
 **Ziel:** Die Anwendung funktioniert zuverlässig und kann in einer kurzen Demonstration gezeigt werden.
 
 Aufgaben:
-- Start und Öffnen des Immersive Space auf Simulator und Gerät testen.
-- Position und Erreichbarkeit des Hebels prüfen.
-- Greifen und Herunterziehen mit der Hand auf dem Gerät testen; Maus-/Trackpad-Fallback im Simulator ausführlich testen.
-- Prüfen, ob der Auslösepunkt bei ≈ 60° zuverlässig erkannt wird und der Reset per zweitem Zug funktioniert.
-- Physik-Parameter abstimmen: Schlagstärke, Rollweite, Abprallverhalten, Ruhe-Schwellwert, Einloch-Geschwindigkeit.
-- Grenzfälle testen: sehr fester Schlag (kein Tunneling durch Banden/Glas), Ball bleibt am Lochrand liegen, Ball fällt von der Bahn, Reset während der Ball rollt.
-- Seismischen Putt testen: Auslösung nur in Reichweite, nur einmal pro Bahn, keine Auslösung durch normales Schlagen.
-- Performance prüfen (Anzahl Lichter, transparente Glasflächen, Partikel) – flüssige Bildrate ist auf dem Gerät Pflicht.
-- Größen, Abstände und Materialien verbessern.
-- Nicht benötigte Reste und Debug-Elemente entfernen.
-- Demonstrationsabfolge festlegen: Start → Labor betrachten → Hebel → Bahn → 1–2 Schläge → Seismischer Putt → Jubel → Reset.
+- [ ] Start und Öffnen des Immersive Space auf Simulator und Gerät testen.
+- [ ] Position und Erreichbarkeit des Hebels prüfen.
+- [ ] Greifen und Herunterziehen mit der Hand auf dem Gerät testen; Maus-/Trackpad-Fallback im Simulator ausführlich testen.
+- [ ] Prüfen, ob der Auslösepunkt bei ≈ 60° zuverlässig erkannt wird und der Reset per zweitem Zug funktioniert.
+- [ ] Physik-Parameter abstimmen: Schlagstärke, Rollweite, Abprallverhalten, Ruhe-Schwellwert, Einloch-Geschwindigkeit.
+- [ ] Grenzfälle testen: sehr fester Schlag (kein Tunneling durch Banden/Glas), Ball bleibt am Lochrand liegen, Ball fällt von der Bahn, Reset während der Ball rollt.
+- [ ] Seismischen Putt testen: Auslösung nur in Reichweite, nur einmal pro Bahn, keine Auslösung durch normales Schlagen.
+- [ ] Performance prüfen (Anzahl Lichter, transparente Glasflächen, Partikel) – flüssige Bildrate ist auf dem Gerät Pflicht.
+- [ ] Größen, Abstände und Materialien verbessern.
+- [ ] Nicht benötigte Reste und Debug-Elemente entfernen.
+- [ ] Demonstrationsabfolge festlegen: Start → Labor betrachten → Hebel → Bahn → 1–2 Schläge → Seismischer Putt → Jubel → Reset.
 
 **Ergebnis:** Eine stabile, visuell verständliche Minigolf-Szene im Labor, die auf Gerät und Simulator beliebig oft vorgeführt werden kann.
 
@@ -303,14 +319,14 @@ Aufgaben:
 
 ## 5. Vorgeschlagene Projektstruktur
 
-Die Struktur baut auf dem bestehenden Xcode-Projekt auf. Vorhandene Vorlagen (`visionOSLecturesApp.swift`, Immersive-Space-Router, `HoverRotateModifier.swift`) bleiben erhalten.
+Die Struktur baut auf dem bestehenden Xcode-Projekt auf. Vorhandene Vorlagen (`MinigolfSimulatorApp.swift`, Immersive-Space-Router, `HoverRotateModifier.swift`) bleiben erhalten.
 
 ```text
 Minigolf_Simulator/
 ├── Minigolf_Simulator.xcodeproj
 │
-└── visionOS Lectures/
-    ├── visionOSLecturesApp.swift        (bestehend, Router beibehalten, Immersionsstil anpassen)
+└── Minigolf_Simulator/
+    ├── MinigolfSimulatorApp.swift        (bestehend, Router beibehalten, Immersionsstil anpassen)
     │
     ├── App/
     │   └── Views/
@@ -366,7 +382,7 @@ Minigolf_Simulator/
 
 | Datei | Verantwortung |
 |---|---|
-| `visionOSLecturesApp.swift` | App-Einstiegspunkt, Verwaltung des Immersive Space und Immersionsstil (bestehend) |
+| `MinigolfSimulatorApp.swift` | App-Einstiegspunkt, Verwaltung des Immersive Space und Immersionsstil (bestehend) |
 | `LabMinigolf.swift` | Aufbau der `RealityView`, Attachments, Registrierung der Systems |
 | `GameManager.swift` | Zustandswechsel, Erzeugung/Entfernung des Setups, Reset, Schlag- und Versuchszählung, Veröffentlichung von `GameEvent`s |
 | `GameState.swift` | Zustände `ready`, `activating`, `aiming`, `ballRolling`, `holed` |

@@ -1,6 +1,6 @@
 //
 //  HoverRotateModifier.swift
-//  visionOS Lectures
+//  Minigolf_Simulator
 //
 //  Created by Tempuno e.U. on 29.10.25.
 //

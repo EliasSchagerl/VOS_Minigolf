@@ -1,6 +1,6 @@
 //
-//  visionOS_LecturesApp.swift
-//  visionOS Lectures
+//  MinigolfSimulatorApp.swift
+//  Minigolf_Simulator
 //
 //  Created by Tempuno e.U. on 20.10.25.
 //
@@ -8,7 +8,7 @@
 import SwiftUI
 
 @main
-struct visionOSLecturesApp: App {
+struct MinigolfSimulatorApp: App {
 
     @State private var modelData = ModelData()
     @State private var exampleImmersionStyle: ImmersionStyle = .full
