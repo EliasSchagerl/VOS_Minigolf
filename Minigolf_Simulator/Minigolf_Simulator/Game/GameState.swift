@@ -1,0 +1,45 @@
+//
+//  GameState.swift
+//  Minigolf_Simulator
+//
+//  Zentrale Spielzustände. Übergänge verwaltet ausschließlich der `GameManager`.
+//
+//  ready ──Hebel──▶ activating ──Bahn aufgebaut──▶ aiming ◀──Ball ruht── ballRolling
+//    ▲                                              │  └──Schlag──────────▶ │
+//    │                                              └────Ball im Loch─────▶ holed
+//    └──────────────────────── Hebel (Reset) aus aiming / ballRolling / holed
+//
+
+import Foundation
+
+enum GameState: Equatable, Sendable {
+    /// Kein Setup vorhanden; der Hebel startet das Experiment.
+    case ready
+    /// Bahn wird gerade aufgebaut (Einblend-Animation). Hebelzüge werden ignoriert.
+    case activating
+    /// Ball liegt still; der nächste Schlag ist möglich.
+    case aiming
+    /// Ball rollt nach einem Schlag (ab Phase 6).
+    case ballRolling
+    /// Ball ist eingelocht (ab Phase 7).
+    case holed
+
+    /// `true`, solange eine Bahn existiert.
+    var hasCourse: Bool {
+        switch self {
+        case .ready: false
+        case .activating, .aiming, .ballRolling, .holed: true
+        }
+    }
+
+    /// Kurzer Statustext für Anzeigen.
+    var statusText: String {
+        switch self {
+        case .ready: "Bereit – Hebel bis 60° ziehen"
+        case .activating: "Experiment wird gestartet …"
+        case .aiming: "Experiment aktiv – erneut ziehen zum Zurücksetzen"
+        case .ballRolling: "Ball rollt …"
+        case .holed: "Eingelocht!"
+        }
+    }
+}

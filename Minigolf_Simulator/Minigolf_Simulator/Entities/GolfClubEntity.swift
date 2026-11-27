@@ -1,0 +1,64 @@
+//
+//  GolfClubEntity.swift
+//  Minigolf_Simulator
+//
+//  Putter aus Grundformen: Schlägerkopf (Box), Schaft (Cylinder), Griff (Cylinder).
+//
+//  Ursprung: Mitte der Unterseite des Schlägerkopfs. Die Schlagfläche zeigt nach −Z,
+//  der Schaft neigt sich leicht nach +Z (zum Spieler), damit der Griff erreichbar ist.
+//  In Phase 6 wird der Schlägerkopf zum Kollisions-Trigger für den Schlag.
+//
+
+import RealityKit
+import UIKit
+
+@MainActor
+final class GolfClubEntity: Entity {
+
+    /// Abmessungen des Schlägerkopfs (Breite X, Höhe Y, Tiefe Z).
+    static let headSize: SIMD3<Float> = [0.11, 0.028, 0.035]
+    /// Schaftlänge vom Kopf bis zum Griffende.
+    static let shaftLength: Float = 0.85
+    /// Neigung des Schafts zum Spieler hin.
+    static let shaftTilt: Float = 18 * .pi / 180
+
+    /// Schlägerkopf – Bezugspunkt für Schlag und Seismischen Putt.
+    let head: ModelEntity
+
+    required init() {
+        head = ModelEntity(
+            mesh: .generateBox(size: Self.headSize, cornerRadius: 0.006),
+            materials: [SimpleMaterial(color: UIColor(white: 0.7, alpha: 1), roughness: 0.2, isMetallic: true)]
+        )
+        super.init()
+        name = "golfClub"
+
+        head.name = "clubHead"
+        head.position = [0, Self.headSize.y / 2, 0]
+        addChild(head)
+
+        // Schaft und Griff hängen an einem gekippten Gelenk auf der Kopfoberseite.
+        let hosel = Entity()
+        hosel.name = "clubHosel"
+        hosel.position = [0, Self.headSize.y, 0]
+        hosel.orientation = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])
+        addChild(hosel)
+
+        let shaft = ModelEntity(
+            mesh: .generateCylinder(height: Self.shaftLength, radius: 0.0055),
+            materials: [SimpleMaterial(color: UIColor(white: 0.85, alpha: 1), roughness: 0.15, isMetallic: true)]
+        )
+        shaft.name = "clubShaft"
+        shaft.position = [0, Self.shaftLength / 2, 0]
+        hosel.addChild(shaft)
+
+        let gripLength: Float = 0.25
+        let grip = ModelEntity(
+            mesh: .generateCylinder(height: gripLength, radius: 0.012),
+            materials: [SimpleMaterial(color: UIColor(white: 0.08, alpha: 1), roughness: 0.8, isMetallic: false)]
+        )
+        grip.name = "clubGrip"
+        grip.position = [0, Self.shaftLength - gripLength / 2, 0]
+        hosel.addChild(grip)
+    }
+}

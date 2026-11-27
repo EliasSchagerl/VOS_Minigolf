@@ -11,7 +11,7 @@
 //     Weitere Bewegungen im selben Zug werden ignoriert.
 //  3. Loslassen → Zyklus endet, `hasTriggered = false`, nächster Zug ist möglich.
 //
-//  Abwechselnd wird `onActivate` (Setup erzeugen) bzw. `onReset` (Setup entfernen) aufgerufen.
+//  Pro Zug wird genau einmal `onPull` aufgerufen; Start oder Reset entscheidet der `GameManager`.
 //
 
 import RealityKit
@@ -30,13 +30,11 @@ final class LeverInteraction {
     private(set) var displayAngle: Float = 0
     /// `true`, sobald in diesem Zug ausgelöst wurde.
     private(set) var hasTriggered = false
-    /// `true`, solange das Setup aktiv ist; der nächste Zug löst dann den Reset aus.
-    private(set) var isActive = false
 
-    /// Wird beim Zug im Zustand „bereit“ aufgerufen.
-    var onActivate: () -> Void = {}
-    /// Wird beim Zug im Zustand „aktiv“ aufgerufen.
-    var onReset: () -> Void = {}
+    /// Wird genau einmal pro Zug aufgerufen, sobald der Auslösewinkel erreicht ist.
+    /// Ob daraus Start oder Reset wird, entscheidet der `GameManager`.
+    @ObservationIgnored
+    var onPull: () -> Void = {}
 
     @ObservationIgnored
     private var dragStart: (leverAngle: Float, pointerAngle: Float, grabRadius: Float)?
@@ -95,14 +93,7 @@ final class LeverInteraction {
         hasTriggered = true
         lever.returnToRest(duration: 0.35)
         displayAngle = 0
-
-        if isActive {
-            isActive = false
-            onReset()
-        } else {
-            isActive = true
-            onActivate()
-        }
+        onPull()
     }
 
     // MARK: - Winkelberechnung

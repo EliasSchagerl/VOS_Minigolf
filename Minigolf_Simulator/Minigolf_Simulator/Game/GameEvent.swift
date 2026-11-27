@@ -1,0 +1,28 @@
+//
+//  GameEvent.swift
+//  Minigolf_Simulator
+//
+//  Ereignisse, die der `GameManager` veröffentlicht. Labor-Reaktionen, Effekte und UI
+//  abonnieren nur diese Ereignisse und greifen nie direkt in die Spiellogik ein.
+//
+
+import Foundation
+
+enum GameEvent: Equatable, Sendable {
+    /// Hebel gezogen, Bahn erscheint. `attempt` zählt die Versuche seit App-Start (ab 1).
+    case experimentStarted(attempt: Int)
+    /// Ball wurde geschlagen (ab Phase 6).
+    case strokeTaken(strokes: Int)
+    /// Ball liegt wieder still (ab Phase 7).
+    case ballStopped
+    /// Ball hat die Bahn verlassen, Strafschlag (ab Phase 7).
+    case outOfBounds
+    /// Ball liegt nah genug am Loch für den Seismischen Putt (ab Phase 9).
+    case trickShotAvailable
+    /// Seismischer Putt wurde ausgelöst (ab Phase 9).
+    case trickShotUsed
+    /// Ball ist im Loch (ab Phase 7).
+    case holed(strokes: Int, par: Int)
+    /// Hebel erneut gezogen, Bahn wurde entfernt.
+    case reset
+}

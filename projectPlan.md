@@ -103,12 +103,12 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 | Phase | Inhalt | Status |
 |---|---|---|
-| 0 | Technische Entscheidungen | 🟡 teilweise (Ursprung-Korrektur verifizieren, Physik-Spike offen) |
-| 1 | Projekt einrichten | 🟡 teilweise (Test auf Simulator/Gerät offen) |
+| 0 | Technische Entscheidungen | 🟡 fast fertig (Physik-Spike offen, wird mit Phase 6 erledigt) |
+| 1 | Projekt einrichten | 🟢 erledigt |
 | 2 | Hebel erstellen und platzieren | 🟢 erledigt (im Simulator geprüft) |
-| 3 | Hebel greifen und bewegen | 🟡 umgesetzt, Test im Simulator/Gerät offen |
-| 4 | Minigolf-Objekte | ⚪ offen |
-| 5 | Zustände und Ablauf | ⚪ offen |
+| 3 | Hebel greifen und bewegen | 🟢 erledigt (im Simulator geprüft) |
+| 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
+| 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | ⚪ offen |
 | 7 | Loch, Schlagzähler, Regeln | ⚪ offen |
 | 8 | Labor-Welt | ⚪ offen |
@@ -123,7 +123,7 @@ Aufgaben:
 - [x] Deployment Target prüfen: im bestehenden Projekt bereits auf visionOS 26.0 gesetzt, keine Änderung nötig.
 - [x] Bestehendes Projekt öffnen und Inventar aufnehmen: welche Labs/Assets werden entfernt, welche bleiben als Vorlage.
 - [x] Drag-Interaktion an einer Test-Entity nachweisen (bestehender `HoverRotateModifier` als Basis, Maus-Fallback im Simulator).
-- [ ] Platzierung relativ zum Immersive-Space-Ursprung und ein gemeinsames `setupRoot` verifizieren. **Achtung:** Der Ursprung liegt auf **Bodenhöhe** unter dem Nutzer, nicht auf Augenhöhe (siehe Abschnitt 7).
+- [x] Platzierung relativ zum Immersive-Space-Ursprung und ein gemeinsames `setupRoot` verifizieren. **Achtung:** Der Ursprung liegt auf **Bodenhöhe** unter dem Nutzer, nicht auf Augenhöhe (siehe Abschnitt 7).
 - [x] Winkelmodell (0° → 60°, Rotation um X-Achse) und Reset per erneutem Zug festschreiben.
 - [ ] Kurzer Physik-Spike: Eine dynamische Sphere auf einer statischen Box rollen lassen und einen Impuls anwenden (`applyLinearImpulse`), um Physik-Parameter früh einzuschätzen.
 
@@ -172,7 +172,7 @@ Aufgaben:
 - [x] Nach der Auslösung den Hebel zurückfedern lassen; das Flag wird erst beim Loslassen (Ende des Zugs) zurückgesetzt.
 - [x] Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`). *(Signal `onReset` steht; das Entfernen des Setups folgt mit Phase 4/5)*
 - [x] Auslöse-Test: Bei Aktivierung wird ein Konfetti-Burst (`ConfettiEntity`) abgefeuert.
-- [ ] Auslösung und Reset im Simulator und auf dem Gerät testen.
+- [x] Auslösung und Reset im Simulator und auf dem Gerät testen. *(im Simulator geprüft; Gerätetest folgt in Phase 10)*
 
 **Ergebnis:** Der Hebel lässt sich mit der Hand (Gerät) bzw. Maus (Simulator) greifen und nach unten ziehen. Beim Erreichen von ≈ 60° wird genau ein Aktivierungsereignis ausgelöst; der nächste Zug löst den Reset aus.
 
@@ -181,13 +181,14 @@ Aufgaben:
 **Ziel:** Nach der Hebelbetätigung erscheint ein einfaches Minigolf-Setup.
 
 Aufgaben:
-- [ ] Eine grüne Spielfläche aus einer RealityKit-Box erstellen (ca. 0,8 m × 2,5 m, 2 cm dick, auf dem Boden vor dem Spieler).
-- [ ] Den Golfball als RealityKit-Sphere erzeugen (Ø 4,3 cm, realistische Größe).
-- [ ] Den Putter aus einfachen Formen (Cylinder als Schaft + Box als Schlägerkopf) zusammensetzen.
-- [ ] Das Golfloch mit dunkler Öffnung (Ø 10,8 cm) und sichtbarem Ring-Rand (Torus) gestalten.
-- [ ] Eine feste Anordnung und Abstände zwischen Ball, Schläger und Loch definieren (Ball am vorderen Bahnende, Loch ca. 2 m entfernt).
-- [ ] Alle Objekte unter einem gemeinsamen `setupRoot` platzieren.
-- [ ] Die Objekte erst nach erfolgreicher Hebelbetätigung zur Szene hinzufügen und beim Reset als Gruppe entfernen.
+- [x] Eine grüne Spielfläche aus einer RealityKit-Box erstellen (ca. 0,8 m × 2,5 m, 2 cm dick, auf dem Boden vor dem Spieler).
+- [x] Den Golfball als RealityKit-Sphere erzeugen (Ø 4,3 cm, realistische Größe).
+- [x] Den Putter aus einfachen Formen (Cylinder als Schaft + Box als Schlägerkopf) zusammensetzen.
+- [x] Das Golfloch mit dunkler Öffnung (Ø 10,8 cm) und sichtbarem Ring-Rand gestalten. *(RealityKit hat kein Torus-Mesh – Rand als flache weiße Scheibe unter der Öffnung)*
+- [x] Eine feste Anordnung und Abstände zwischen Ball, Schläger und Loch definieren (Ball am vorderen Bahnende, Loch ca. 2 m entfernt).
+- [x] Alle Objekte unter einem gemeinsamen `setupRoot` platzieren. *(als Gruppe `minigolfCourse` aus `CourseBuilder`)*
+- [x] Die Objekte erst nach erfolgreicher Hebelbetätigung zur Szene hinzufügen und beim Reset als Gruppe entfernen.
+- [x] Erscheinen und Entfernen der Bahn im Simulator und auf dem Gerät prüfen (Größen, Abstände, Sichtbarkeit). *(im Simulator geprüft; Gerätetest folgt in Phase 10)*
 
 **Ergebnis:** Nach der Aktivierung erscheinen Spielfläche, Putter, Ball und Loch in einer zusammenhängenden Anordnung unter `setupRoot`; beim Reset verschwinden sie gemeinsam.
 
@@ -196,13 +197,15 @@ Aufgaben:
 **Ziel:** Der Ablauf ist nachvollziehbar und kann erweitert werden.
 
 Aufgaben:
-- [ ] Einen zentralen Spielzustand definieren: `ready`, `activating`, `aiming`, `ballRolling`, `holed` (`aiming` ersetzt das bisherige `setupCreated`).
-- [ ] Die Zustandswechsel im `GameManager` verwalten.
-- [ ] Ein Ereignis-Enum `GameEvent` definieren (`experimentStarted`, `strokeTaken`, `ballStopped`, `outOfBounds`, `trickShotAvailable`, `trickShotUsed`, `holed(strokes:par:)`, `reset`), das der `GameManager` veröffentlicht. Labor-Reaktionen und UI abonnieren nur diese Ereignisse.
-- [ ] Die Erzeugung der Spielelemente von der Hebelinteraktion trennen.
-- [ ] Doppelte Erzeugung von Objekten durch das zyklische `hasTriggered`-Flag verhindern.
-- [ ] Reset per erneutem Hebelzug implementieren: `setupRoot` entfernen, Hebel in Ausgangsposition zurücksetzen, Winkel auf 0° und `hasTriggered` auf `false` setzen, Zustand `ready`.
-- [ ] Kein separater UI-Button nötig – der Hebel bleibt das einzige Steuerelement für Start und Reset.
+- [x] Einen zentralen Spielzustand definieren: `ready`, `activating`, `aiming`, `ballRolling`, `holed` (`aiming` ersetzt das bisherige `setupCreated`).
+- [x] Die Zustandswechsel im `GameManager` verwalten.
+- [x] Ein Ereignis-Enum `GameEvent` definieren (`experimentStarted(attempt:)`, `strokeTaken`, `ballStopped`, `outOfBounds`, `trickShotAvailable`, `trickShotUsed`, `holed(strokes:par:)`, `reset`), das der `GameManager` veröffentlicht. Labor-Reaktionen und UI abonnieren nur diese Ereignisse. *(Konfetti hängt bereits als Abonnent an `experimentStarted`)*
+- [x] Die Erzeugung der Spielelemente von der Hebelinteraktion trennen.
+- [x] Doppelte Erzeugung von Objekten durch das zyklische `hasTriggered`-Flag verhindern. *(zusätzlich ignoriert der `GameManager` Züge während `activating`)*
+- [x] Reset per erneutem Hebelzug implementieren: Bahn-Gruppe unter `setupRoot` entfernen, Hebel in Ausgangsposition zurücksetzen, Winkel auf 0° und `hasTriggered` auf `false` setzen, Zustand `ready`. *(Hebel setzt sich selbst zurück; der `GameManager` kennt den Hebel nicht)*
+- [x] Kein separater UI-Button nötig – der Hebel bleibt das einzige Steuerelement für Start und Reset.
+- [x] Einblend-Animation der Bahn (wächst aus dem Boden, 0,5 s) während `activating`.
+- [x] Ablauf im Simulator prüfen: Start → Bahn wächst → Reset → erneuter Start (Versuchsnummer zählt hoch).
 
 **Ergebnis:** Die App besitzt einen klaren, beliebig oft wiederholbaren Ablauf; die Komponenten sind nicht unnötig voneinander abhängig.
 
@@ -339,6 +342,7 @@ Minigolf_Simulator/
     │   └── LabMinigolf.swift            (bestehend – Einstieg in die Szene)
     │
     ├── Game/
+    │   ├── CourseBuilder.swift          (neu – feste Anordnung der Bahn, Erzeugen als Gruppe)
     │   ├── GameManager.swift            (neu – Ablauf, Setup, Reset, Zählung)
     │   ├── GameState.swift              (neu – ready / activating / aiming / ballRolling / holed)
     │   ├── GameEvent.swift              (neu – Ereignisse für Labor & UI)
@@ -423,7 +427,7 @@ Minigolf_Simulator/
 | Hebel | Cylinder/Box als Träger/Konsole, separater drehbarer Griff | USDZ-Modell mit getrenntem Griff |
 | Golfball | RealityKit-Sphere | USDZ-Modell mit Dimples-Textur |
 | Golfschläger | Cylinder (Schaft) + Box (Schlägerkopf) | Fertiges Putter-Modell |
-| Golfloch | Dunkle Scheibe + Torus als Rand | Modell mit echter Geometrie |
+| Golfloch | Dunkle Scheibe + flache weiße Scheibe als Rand | Modell mit echter Geometrie |
 | Spielfläche / Banden | RealityKit-Boxen, grünes bzw. weißes Material | Texturierter Kunstrasen |
 | Glaskasten | Dünne Boxen mit transparentem Material + Metallrahmen | Glasmaterial aus Reality Composer Pro |
 | Laborraum | Boxen für Boden, Wände, Tische, Regale; emissive Deckenleuchten | Labor-Umgebung als USDZ |
