@@ -32,6 +32,8 @@ struct LabMinigolf: View {
     @State private var trickShot = TrickShotInteraction()
     @State private var confetti = ConfettiEntity()
     @State private var reactions: LabReactionController?
+    @State private var playerBoundary = PlayerBoundary()
+    @State private var boundarySubscription: EventSubscription?
 
     init() {
         BallMonitorComponent.registerComponent()
@@ -103,6 +105,12 @@ struct LabMinigolf: View {
                 game.trickShot()
             }
 
+            // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
+            boundarySubscription = content.subscribe(to: SceneEvents.Update.self) { [game, labWorld, playerBoundary] _ in
+                playerBoundary.update(playerSpace: setupRoot, world: labWorld.root,
+                                      glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
+            }
+
             let reactionController = LabReactionController(world: labWorld)
             reactions = reactionController
             game.subscribe { [game, confetti, putterInteraction, trickShot] event in
@@ -130,6 +138,12 @@ struct LabMinigolf: View {
             Attachment(id: "labMonitor") {
                 LabMonitorView(game: game)
             }
+        }
+        .task {
+            await playerBoundary.start()
+        }
+        .onDisappear {
+            playerBoundary.stop()
         }
         .gesture(leverInteraction.gesture)
         .simultaneousGesture(putterInteraction.gesture)

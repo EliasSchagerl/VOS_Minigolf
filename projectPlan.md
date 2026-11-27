@@ -111,7 +111,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“, im Simulator geprüft) |
-| 8 | Labor-Welt | 🟢 erledigt (im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
+| 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
 | 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
 | 10 | Testen und Präsentation | ⚪ offen |
 
@@ -266,6 +266,8 @@ Aufgaben:
   - [x] **Warum der Spieler nie außerhalb landet:** Nach dem Zum-Ball-Ziehen steht er 0,9 m hinter dem Ball (Ball bei `[0, …, -0.9]`). Selbst wenn der Ball direkt an einer Bande liegt, steht der Spieler höchstens ~0,9 m außerhalb der Bahn – bei 2 m freier Fläche bleiben also mindestens ~1,1 m bis zum Glas. **Abhängigkeit:** Der freie Rand muss größer sein als der Ball-Abstand + ~0,3 m Körperfreiraum; wird der Ball-Abstand später vergrößert, muss der Rand geprüft werden.
   - [x] Wände aus dünnen Boxen mit transparentem `PhysicallyBasedMaterial` (geringe Opazität, leichte Spiegelung), Metallrahmen an den Kanten.
   - [x] Wände erhalten statische Kollision nur als Absicherung – die Banden halten den Ball normalerweise auf, er erreicht das Glas praktisch nie.
+  - [x] **Spieler-Kollision mit dem Glas (`PlayerBoundary`):** Der Kopf wird per ARKit (`WorldTrackingProvider`) verfolgt. Geht er näher als 0,25 m an das Glas heran, wird die Labor-Welt um den Überstand mitgeschoben – der Spieler kann nicht durch die Wand laufen. *(Echte physische Kollision ist auf visionOS nicht möglich, da der Spieler sich real bewegt und keinen Physikkörper hat. Greift nicht, während die Welt animiert gleitet; ohne Kopf-Tracking inaktiv.)*
+  - [x] Spieler-Kollision testen: im Simulator mit W/A/S/D gegen das Glas laufen, auf dem Gerät real (auf Unwohlsein beim Mitschieben achten). *(im Simulator geprüft; Gerätetest folgt in Phase 10)*
   - [x] Der Boden im Glaskasten besteht aus Gras (rund um die Bahn, leicht dunkler/rauer als der Bahnrasen, ohne Kollision für den Ball).
 - [x] **Hebel bleibt beim Spieler:** Er hängt weiter direkt an `setupRoot` und bewegt sich nicht mit der Bahn, damit er nach jedem Schlag erreichbar bleibt.
 - [x] **Scoreboard auf dem Wandbildschirm:** Großer Bildschirm (Bildfläche 3,2 m × 1,8 m, Mitte auf 3,2 m Höhe) an der Stirnwand des Laborraums über den Regalen, mit Gehäuse und Deckenhalterung. Das SwiftUI-Scoreboard (16:9, groß in Punkten gestaltet für Schärfe) wird als Attachment eingehängt und exakt auf die Bildfläche skaliert. Der Bildschirm gehört zur Labor-Welt und wandert mit; da die Welt nach jedem Schlag so gedreht wird, dass das Loch geradeaus liegt, bleibt die Stirnwand meist im Blickfeld.
@@ -380,6 +382,7 @@ Minigolf_Simulator/
     ├── Interaction/
     │   ├── LeverInteraction.swift       (neu – Drag, Winkel, Auslösung, Reset)
     │   ├── PutterInteraction.swift      (neu – Putter-Drag, Kopfgeschwindigkeit, Schlagimpuls)
+    │   ├── PlayerBoundary.swift         (neu – Kopf-Tracking, Spieler kann nicht durchs Glas laufen)
     │   └── TrickShotInteraction.swift   (neu – Seismischer Putt: Erkennung + Effekt)
     │
     ├── Systems/

@@ -61,6 +61,11 @@ final class GameManager {
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var repositionTask: Task<Void, Never>?
 
+    /// Zeitpunkt (Systemlaufzeit), bis zu dem die Welt animiert gleitet.
+    @ObservationIgnored private var worldMoveEndTime: TimeInterval = 0
+    /// `true`, solange die Labor-Welt animiert gleitet (Zum-Ball-Ziehen, Reset).
+    var isWorldMoving: Bool { ProcessInfo.processInfo.systemUptime < worldMoveEndTime }
+
     /// Letzte Ruheposition des Balls (relativ zur Bahn) – Ziel beim Zurücksetzen.
     @ObservationIgnored private var lastRestPosition: SIMD3<Float> = CourseBuilder.ballStartPosition
 
@@ -230,6 +235,7 @@ final class GameManager {
         )
         world.move(to: target, relativeTo: world.parent,
                    duration: Self.repositionDuration, timingFunction: .easeInOut)
+        markWorldMoving()
 
         repositionTask?.cancel()
         repositionTask = Task { [weak self] in
@@ -332,12 +338,17 @@ final class GameManager {
         if let world {
             world.move(to: Transform.identity, relativeTo: world.parent,
                        duration: Self.repositionDuration, timingFunction: .easeInOut)
+            markWorldMoving()
         }
         transition(to: .ready)
         publish(.reset)
     }
 
     // MARK: - Hilfen
+
+    private func markWorldMoving() {
+        worldMoveEndTime = ProcessInfo.processInfo.systemUptime + Self.repositionDuration + 0.05
+    }
 
     private func transition(to newState: GameState) {
         guard state != newState else { return }
