@@ -70,12 +70,7 @@ enum CourseBuilder {
     static func makeCourse() -> Course {
         let root = Entity()
         root.name = groupName
-        // Eigene Physiksimulation im lokalen Raum der Bahn: Wird die Bahn verschoben oder
-        // gedreht (Spieler „zum Ball ziehen“), bewegt sich die ganze Simulation starr mit.
-        // Geschwindigkeiten sind damit immer im Raum der Bahn angegeben.
-        var simulation = PhysicsSimulationComponent()
-        simulation.gravity = [0, -9.81, 0]
-        root.components.set(simulation)
+        // Die Physiksimulation liegt an der Labor-Welt (`LabWorld`), in die die Bahn gesetzt wird.
 
         let surface = GolfSurfaceEntity()
         surface.position = surfaceCenter

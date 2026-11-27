@@ -12,7 +12,7 @@ enum LabType: String {
     case WINDOW_ALT  = "Plain Window Content"
     case VOLUME = "Volume Content"
     case SPACE = "Mixed Immersive Space"
-    case SPACE_FULL = "Full Immersive Space"
+    case SPACE_FULL = "Progressive Immersive Space"
 }
 
 struct Lab: Identifiable {
@@ -38,9 +38,9 @@ struct Lab: Identifiable {
 class ModelData {
     var labData: [Lab] = [
         Lab(title: "Minigolf",
-            type: .SPACE,
+            type: .SPACE_FULL,
             isFeatured: true,
-            subtitle: "Mixed-Reality Minigolf",
+            subtitle: "Minigolf im Versuchslabor",
             description: "Greife den Hebel und ziehe ihn nach unten, um das Minigolf-Setup zu erzeugen.")
     ]
 }

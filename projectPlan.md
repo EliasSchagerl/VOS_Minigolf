@@ -57,13 +57,13 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 | Bestandteil | Beschreibung |
 |---|---|
-| Ballphysik | Ball ist ein dynamischer Physikkörper: rollt, prallt an Banden/Glas ab, rollt durch Reibung aus |
+| Ballphysik | Ball ist ein dynamischer Physikkörper: rollt, prallt an Banden ab, rollt durch Reibung aus |
 | Schlagen | Putter wird per Drag (Hand-Pinch auf dem Gerät, Maus im Simulator) bewegt; beim Kontakt erhält der Ball einen Impuls aus der Schlägerkopf-Geschwindigkeit |
 | Banden | Niedrige Begrenzungen an der Bahn, damit der Ball nicht von der Fläche rollt |
 | Einloch-Erkennung | Ball nahe Lochmitte und langsam genug → wird eingelocht (Einsink-Animation); zu schnell → rollt darüber („Lip-out“) |
 | Schlag- und Versuchsanzahl | Schläge pro Bahn, Par, Anzahl Versuche (Hebelzüge) – angezeigt auf einem Labor-Monitor |
 | Aus-Erkennung | Fällt der Ball von der Bahn, wird er an die letzte Ruheposition zurückgesetzt (+1 Strafschlag) |
-| Labor-Welt | Glaskasten um den Spieler, Laborraum dahinter, Überwachungskameras und Forscher aus Grundformen |
+| Labor-Welt | Glaskasten um die Bahn (2 m freie Fläche ringsum, wandert mit der Bahn), Laborraum dahinter, Überwachungskameras und Forscher aus Grundformen |
 | Labor-Reaktionen | Kameras verfolgen den Ball; Forscher reagieren auf Schläge, Treffer, Fehlschläge und Trickschläge |
 | Seismischer Putt | Liegt der Ball nahe am Loch, schlägt der Spieler mit dem Schläger auf den Rasen → Rasen wellt sich, Ball hüpft Richtung Loch |
 
@@ -111,7 +111,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“, im Simulator geprüft) |
-| 8 | Labor-Welt | ⚪ offen |
+| 8 | Labor-Welt | 🟡 umgesetzt, Test im Simulator offen (optional: Sprechblasen/Sounds) |
 | 9 | Seismischer Putt | ⚪ offen |
 | 10 | Testen und Präsentation | ⚪ offen |
 
@@ -247,7 +247,7 @@ Aufgaben:
   - [x] **Aus-Erkennung:** Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
 - [x] **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
 - [x] **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis. *(plus Ergebnisname: Hole-in-One, Birdie, Par, Bogey …)*
-- [x] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, vorerst frei schwebend links vorne (`[-0.85, 1.45, -1.3]`, zum Spieler gedreht); Umzug an die Glaswand in Phase 8. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament. *(„Seismischer Putt verfügbar“ folgt in Phase 9)*
+- [x] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, zuerst frei schwebend vor dem Spieler, inzwischen als **Scoreboard auf einem großen Wandbildschirm** an der Stirnwand des Labors (siehe Phase 8). Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament. *(„Seismischer Putt verfügbar“ folgt in Phase 9)*
 - [x] Konfetti auch beim Einlochen (Abonnent auf `holed`).
 - [x] Einlochen, Lip-out, Aus und Monitor im Simulator testen. *(im Simulator geprüft)*
 - [x] **Spieler zum Ball ziehen:** Nach jedem Schlag (und nach „Aus“) gleitet die Bahn in 0,8 s so, dass der Ball an der Startposition vor dem Spieler liegt und das Loch geradeaus (−Z) zeigt; der Putter wird hinter den Ball gestellt, Schlagfläche Richtung Loch. Hebel, Monitor und Konfetti bleiben beim Spieler. *(visionOS kann den Spieler nicht bewegen – deshalb bewegt sich die Welt. Die Bahn hat dafür eine eigene `PhysicsSimulationComponent`, damit die Physik starr mitwandert.)*
@@ -260,18 +260,22 @@ Aufgaben:
 **Ziel:** Die Rahmenhandlung „Versuchsperson im Labor“ ist sichtbar und reagiert auf das Spiel.
 
 Aufgaben:
-- [ ] **Immersionsstil:** Wechsel von `.mixed` auf `.progressive` (Standard nahe voll immersiv). Der Spieler kann mit der Digital Crown stufenlos zur echten Umgebung zurückblenden – wichtig für die Sicherheit, weil beim Schlagen mit dem Arm ausgeholt wird. Der bestehende Router-Space wird entsprechend angepasst bzw. ein eigener Space ergänzt.
-- [ ] **Glaskasten (`GlassBoxEntity`):** ca. 3 m × 4 m × 2,6 m um den Spieler und die Bahn.
-  - [ ] Wände aus dünnen Boxen mit transparentem `PhysicallyBasedMaterial` (geringe Opazität, leichte Spiegelung), Metallrahmen an den Kanten.
-  - [ ] Wände erhalten statische Kollision: Ein zu fester Schlag prallt am Glas ab (zusätzlich zu den Banden).
-  - [ ] Der Bodem im Glaskasten besteht aus Gras.
-- [ ] **Laborraum (`LabRoomEntity`):** Fliesenboden, Wände, Deckenleuchten (Boxen mit emissivem Material), Labortische, Regale und Monitore aus Grundformen; Beleuchtung über Punkt-/Spotlights bzw. Image-Based Light.
-- [ ] **Überwachungskameras (`ObserverCameraEntity`):** 4–6 Kameras an Decke und Ecken (Box-Gehäuse, Cylinder-Objektiv, rote Status-LED).
-  - [ ] `ObserverCameraSystem`: Kameras drehen sich per `look(at:)` gleichmäßig gedämpft in Richtung Ball (vor dem Setup in Richtung Spieler).
-  - [ ] Bei Ereignissen kurzer „Blitz“ (Licht/emissives Aufleuchten) wie bei einer Fotoaufnahme.
-- [ ] **Forscher (`ResearcherEntity`):** 3–5 Figuren außerhalb des Glaskastens (Capsule-Körper in weißem Kittel, Sphere-Kopf, Brille aus Torus, Klemmbrett als Box).
-  - [ ] `ResearcherSystem`: leichte Idle-Bewegung (Wippen, Kopf drehen, Richtung Spieler schauen).
-  - [ ] **Reaktionen** über `LabReactionController`, der `GameEvent`s abonniert:
+- [x] **Immersionsstil:** Wechsel von `.mixed` auf `.progressive` (Start bei 100 %). Der Spieler kann mit der Digital Crown stufenlos zur echten Umgebung zurückblenden – wichtig für die Sicherheit, weil beim Schlagen mit dem Arm ausgeholt wird. Der bestehende Router-Space wird entsprechend angepasst bzw. ein eigener Space ergänzt. *(umgesetzt: `RouterSpaceFull` nutzt `ProgressiveImmersionStyle(immersion: 0.2...1.0, initialAmount: 1.0)`, Minigolf-Lab auf diesen Space umgestellt)*
+- [x] **Glaskasten (`GlassBoxEntity`):** umschließt die Bahn mit **2 m freier Fläche auf jeder Seite** (gemessen ab der Außenkante der Banden) → ca. **5 m × 6,6 m**, Höhe 3,1 m.
+  - [x] **Bewegt sich mit der Bahn:** Glaskasten, Laborraum, Kameras, Forscher und Bahn hängen an einer gemeinsamen Welt-Gruppe (`LabWorld`), die beim „Zum-Ball-Ziehen“ gleitet und beim Reset zurückgleitet. *(Die Welt existiert schon vor dem ersten Hebelzug – der Spieler steht von Anfang an im Labor. Die Physiksimulation liegt an der Welt, damit Bahn, Banden und Glas in derselben Simulation sind.)* Beim „Zum-Ball-Ziehen“ gleitet die ganze Welt mit – für den Spieler fühlt es sich an, als ginge er durchs Labor.
+  - [x] **Warum der Spieler nie außerhalb landet:** Nach dem Zum-Ball-Ziehen steht er 0,9 m hinter dem Ball (Ball bei `[0, …, -0.9]`). Selbst wenn der Ball direkt an einer Bande liegt, steht der Spieler höchstens ~0,9 m außerhalb der Bahn – bei 2 m freier Fläche bleiben also mindestens ~1,1 m bis zum Glas. **Abhängigkeit:** Der freie Rand muss größer sein als der Ball-Abstand + ~0,3 m Körperfreiraum; wird der Ball-Abstand später vergrößert, muss der Rand geprüft werden.
+  - [x] Wände aus dünnen Boxen mit transparentem `PhysicallyBasedMaterial` (geringe Opazität, leichte Spiegelung), Metallrahmen an den Kanten.
+  - [x] Wände erhalten statische Kollision nur als Absicherung – die Banden halten den Ball normalerweise auf, er erreicht das Glas praktisch nie.
+  - [x] Der Boden im Glaskasten besteht aus Gras (rund um die Bahn, leicht dunkler/rauer als der Bahnrasen, ohne Kollision für den Ball).
+- [x] **Hebel bleibt beim Spieler:** Er hängt weiter direkt an `setupRoot` und bewegt sich nicht mit der Bahn, damit er nach jedem Schlag erreichbar bleibt.
+- [x] **Scoreboard auf dem Wandbildschirm:** Großer Bildschirm (Bildfläche 3,2 m × 1,8 m, Mitte auf 3,2 m Höhe) an der Stirnwand des Laborraums über den Regalen, mit Gehäuse und Deckenhalterung. Das SwiftUI-Scoreboard (16:9, groß in Punkten gestaltet für Schärfe) wird als Attachment eingehängt und exakt auf die Bildfläche skaliert. Der Bildschirm gehört zur Labor-Welt und wandert mit; da die Welt nach jedem Schlag so gedreht wird, dass das Loch geradeaus liegt, bleibt die Stirnwand meist im Blickfeld.
+- [x] **Laborraum (`LabRoomEntity`):** Fliesenboden, Wände, Deckenleuchten (Boxen mit emissivem Material), Labortische, Regale und Monitore aus Grundformen; Beleuchtung über Punkt-/Spotlights bzw. Image-Based Light. *(Raum 11 m × 13 m × 4,6 m; Fliesen als zur Laufzeit gezeichnete, gekachelte Textur; 12 leuchtende Deckenpaneele (`UnlitMaterial`); 6 Labortische mit Kolben und Monitoren, 4 Regale, Whiteboard; ein Richtungslicht mit Schatten und ein Fülllicht an der Decke plus Image-Based Light des Systems; Kontaktschatten für Ball, Putter, Hebel und Forscher)*
+- [x] **Überwachungskameras (`ObserverCameraEntity`):** 30 Kameras an der Decke (Box-Gehäuse, Cylinder-Objektiv, rote Status-LED). *(zwei Ringe: 18 knapp außerhalb des Glases, ca. alle 1,4 m; 12 weiter außen im Raum, ca. alle 3,3 m)*
+  - [x] `ObserverCameraSystem`: Kameras drehen sich gleichmäßig gedämpft in Richtung Ball (vor dem Setup in Richtung Spieler). *(eigene Schwenk-/Neige-Berechnung mit `slerp` statt `look(at:)`, damit die Bewegung gedämpft ist; leicht unterschiedliche Nachführgeschwindigkeit pro Kamera)*
+  - [x] Bei Ereignissen kurzer „Blitz“ (Licht/emissives Aufleuchten) wie bei einer Fotoaufnahme.
+- [x] **Forscher (`ResearcherEntity`):** 15 Figuren außerhalb des Glaskastens (Capsule-Körper in weißem Kittel, Sphere-Kopf, Brille aus Torus, Klemmbrett als Box). *(15 Forscher gleichmäßig rundum verteilt (ca. alle 2,1 m), 1,1 m vor dem Glas; Kapseln aus Zylinder + Kugeln und Brille aus flachen Zylindern, da RealityKit weder Kapsel- noch Torus-Mesh bietet)*
+  - [x] `ResearcherSystem`: leichte Idle-Bewegung (Wippen, Kopf drehen, Richtung Spieler schauen). *(schauen dem rollenden Ball nach, sonst zum Spieler)*
+  - [x] **Reaktionen** über `LabReactionController`, der `GameEvent`s abonniert:
 
     | Ereignis | Reaktion |
     |---|---|
@@ -282,6 +286,7 @@ Aufgaben:
     | `holed` (≤ Par) | Hüpfen/Jubeln |
     | `holed` (> Par) | Höfliches Nicken |
 
+- [ ] Labor-Welt im Simulator prüfen (Immersion per Digital Crown, Glaskasten/Raum, Kameras folgen dem Ball, Forscher-Reaktionen, Mitgleiten der Welt, Bildrate).
 - [ ] **Optional:** Sprechblasen-Attachments mit kurzen Kommentaren („Faszinierend.“, „Notieren Sie das!“), leises Labor-Rauschen und Kamera-Klickgeräusche als `AudioFileResource`.
 
 **Ergebnis:** Der Spieler steht sichtbar in einem Glaskasten im Labor; Kameras verfolgen den Ball und Forscher reagieren erkennbar auf jedes Spielereignis.
@@ -293,7 +298,7 @@ Aufgaben:
 **Idee:** Liegt der Ball in Ruhe nahe am Loch, schlägt der Spieler mit dem Schläger kräftig auf den Rasen. Der Rasen wellt sich ringförmig, das Rasenstück um das Loch hebt sich kurz an und der Ball hüpft in Richtung Loch.
 
 Regeln:
-- Verfügbar, wenn der Ball in Ruhe ist und ≤ 25 cm vom Loch entfernt liegt (Hinweis auf dem Labor-Monitor, Loch-Ring pulsiert leicht).
+- Verfügbar, wenn der Ball in Ruhe ist und ≤ 25 cm vom Loch entfernt liegt (Hinweis auf dem Scoreboard, Loch-Ring pulsiert leicht).
 - Einmal pro Bahn; zählt als Schlag.
 - Gelingt meist, aber nicht immer (Ball kann am Lochrand abprallen) – das macht ihn spannend statt zu einem Automatismus.
 
@@ -321,7 +326,7 @@ Aufgaben:
 - [ ] Physik-Parameter abstimmen: Schlagstärke, Rollweite, Abprallverhalten, Ruhe-Schwellwert, Einloch-Geschwindigkeit.
 - [ ] Grenzfälle testen: sehr fester Schlag (kein Tunneling durch Banden/Glas), Ball bleibt am Lochrand liegen, Ball fällt von der Bahn, Reset während der Ball rollt.
 - [ ] Seismischen Putt testen: Auslösung nur in Reichweite, nur einmal pro Bahn, keine Auslösung durch normales Schlagen.
-- [ ] Performance prüfen (Anzahl Lichter, transparente Glasflächen, Partikel) – flüssige Bildrate ist auf dem Gerät Pflicht.
+- [ ] Performance prüfen (Anzahl Lichter, transparente Glasflächen, Partikel, 15 Forscher + 30 Kameras ≈ 600 Entities) – flüssige Bildrate ist auf dem Gerät Pflicht.
 - [ ] Größen, Abstände und Materialien verbessern.
 - [ ] Nicht benötigte Reste und Debug-Elemente entfernen.
 - [ ] Demonstrationsabfolge festlegen: Start → Labor betrachten → Hebel → Bahn → 1–2 Schläge → Seismischer Putt → Jubel → Reset.
@@ -381,10 +386,11 @@ Minigolf_Simulator/
     │   └── ResearcherSystem.swift       (neu – Idle-Animationen)
     │
     ├── Lab/
+    │   ├── LabWorld.swift               (neu – Welt-Gruppe: Raum, Glaskasten, Kameras, Forscher; Physiksimulation)
     │   └── LabReactionController.swift  (neu – GameEvents → Forscher-/Kamera-Reaktionen)
     │
     ├── UI/
-    │   └── LabMonitorView.swift         (neu – Attachment: Versuch, Schläge, Hinweise)
+    │   └── LabMonitorView.swift         (neu – Scoreboard für den Wandbildschirm: Versuch, Schläge, Hinweise)
     │
     ├── Modifier/
     │   └── HoverRotateModifier.swift    (bestehend – Vorlage für Drag-Interaktion)
@@ -450,11 +456,12 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 
 | Thema | Entscheidung |
 |---|---|
-| Darstellung | Stufe A: Mixed Reality. Stufe B: `.progressive` Immersion mit Labor-Umgebung; per Digital Crown zur echten Umgebung zurückblendbar |
+| Darstellung | Stufe A: Mixed Reality. Stufe B: `.progressive` Immersion (20–100 %, Start 100 %) mit Labor-Umgebung; per Digital Crown zur echten Umgebung zurückblendbar |
 | Projektbasis | Bestehendes `Minigolf_Simulator.xcodeproj` |
 | Deployment Target | visionOS 26.0 (bereits im Projekt gesetzt) |
 | Platzierung | Relativ zum Immersive-Space-Ursprung (Bodenhöhe unter dem Nutzer, Blick entlang −Z); Setup unter `setupRoot` |
-| Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Hebel und Monitor bleiben spielerbezogen |
+| Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Glaskasten, Labor und Wandbildschirm wandern mit; der Hebel bleibt spielerbezogen |
+| Glaskasten | 2 m freie Fläche zwischen Bahn und Glas auf jeder Seite (≈ 4,9 m × 6,6 m × 3,1 m); muss größer bleiben als Ball-Abstand (0,9 m) + Körperfreiraum |
 | Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60°, danach Rückführung |
 | Interaktionsart | Drag per Hand-Pinch auf dem Gerät, Maus-/Trackpad-Drag im Simulator; optional Hand-Tracking für den Putter |
 | Gestenzuordnung | Jede Drag-Geste per `.targetedToEntity(_:)` auf ihr Objekt (Hebelgriff, Putter) beschränkt |
@@ -473,7 +480,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 
 **Hinweis zur Platzierung (Korrektur):** `AnchorEntity(.camera)` ist auf visionOS **nicht verfügbar**. Stattdessen wird der Immersive-Space-Ursprung als Bezugspunkt genutzt. Dieser liegt **auf dem Boden unter dem Nutzer**, Blickrichtung −Z. Die bisherige Test-Entity bei `[0, -0.15, -1.2]` liegt damit knapp *unter* dem Boden; für Objekte auf Griff- bzw. Augenhöhe wird y ≈ 1,0–1,4 m verwendet. Die Bahn liegt direkt auf dem Boden (y ≈ 0), was für Glaskasten und Laborboden ohnehin ideal ist.
 
-**Hinweis zur Sicherheit:** Beim Schlagen holt der Spieler mit dem Arm aus. Deshalb `.progressive` statt `.full`: Die echte Umgebung bleibt per Digital Crown erreichbar, und der Spielbereich (Glaskasten) ist bewusst klein gehalten.
+**Hinweis zur Sicherheit:** Beim Schlagen holt der Spieler mit dem Arm aus. Deshalb `.progressive` statt `.full`: Die echte Umgebung bleibt per Digital Crown erreichbar, und der Spieler bleibt real immer an derselben Stelle – beim „Zum-Ball-Ziehen“ bewegt sich nur die virtuelle Welt. Die Größe des Glaskastens (4,9 m × 6,6 m) braucht daher keinen echten Platz im Raum.
 
 ---
 
@@ -533,8 +540,8 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 ### Stufe B – Labor-Welt
 
 - [ ] Der Spieler steht in einem sichtbaren Glaskasten innerhalb eines Laborraums.
-- [ ] Mindestens vier Kameras verfolgen sichtbar den Ball.
-- [ ] Mindestens drei Forscher bewegen sich im Idle und reagieren unterscheidbar auf Schlag, Aus, Trickschlag und Einlochen.
+- [ ] Die 30 Kameras verfolgen sichtbar den Ball.
+- [ ] Die 15 Forscher bewegen sich im Idle und reagieren unterscheidbar auf Schlag, Aus, Trickschlag und Einlochen.
 - [ ] Die echte Umgebung ist per Digital Crown erreichbar.
 
 ### Stufe B – Seismischer Putt

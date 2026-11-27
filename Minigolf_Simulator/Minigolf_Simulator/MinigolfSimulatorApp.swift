@@ -11,7 +11,9 @@ import SwiftUI
 struct MinigolfSimulatorApp: App {
 
     @State private var modelData = ModelData()
-    @State private var exampleImmersionStyle: ImmersionStyle = .full
+    /// Minigolf-Labor: stufenlose Immersion, per Digital Crown zur echten Umgebung zurückblendbar.
+    /// Start bei 100 % – das Labor umgibt den Spieler vollständig; per Digital Crown bis 20 % zurückblendbar.
+    @State private var labImmersionStyle: ImmersionStyle = ProgressiveImmersionStyle(immersion: 0.2...1.0, initialAmount: 1.0)
 
     var body: some Scene {
 
@@ -81,12 +83,12 @@ struct MinigolfSimulatorApp: App {
         })
         .immersiveEnvironmentBehavior(.coexist)
 
-        // 4. Space Full:  Use this immersive scene to open a lab in a full space
+        // 4. Space Progressive: Immersive Space mit stufenloser Immersion (Minigolf-Labor)
         ImmersiveSpace(id: "RouterSpaceFull", for: String.self, content: { $route in
             LabRouter(route: $route)
                 .environment(modelData)
         })
-        .immersionStyle(selection: $exampleImmersionStyle, in: .full)
+        .immersionStyle(selection: $labImmersionStyle, in: ProgressiveImmersionStyle(immersion: 0.2...1.0, initialAmount: 1.0))
 #endif
     }
 }

@@ -61,6 +61,7 @@ final class GolfClubEntity: Entity {
         grip.position = [0, Self.shaftLength - gripLength / 2, 0]
         hosel.addChild(grip)
 
+        components.set(GroundingShadowComponent(castsShadow: true))
         makeGrabbable()
     }
 

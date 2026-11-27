@@ -2,69 +2,84 @@
 //  LabMonitorView.swift
 //  Minigolf_Simulator
 //
-//  Labor-Monitor als SwiftUI-View; wird als RealityView-Attachment in der Szene platziert.
+//  Scoreboard für den großen Wandbildschirm im Labor (RealityView-Attachment).
 //  Zeigt Versuchsnummer, Schläge, Par, Bestwert und Status-Hinweise.
+//
+//  Die View ist bewusst groß in Punkten (16:9, `designSize`), damit sie scharf bleibt;
+//  `LabMinigolf` skaliert sie anschließend exakt auf die Bildfläche des Wandbildschirms.
 //
 
 import SwiftUI
 
 struct LabMonitorView: View {
 
+    /// Layoutgröße in Punkten (16:9 wie die Bildfläche).
+    static let designSize = CGSize(width: 1600, height: 900)
+
     let game: GameManager
 
+    private let screenColor = Color(red: 0.02, green: 0.04, blue: 0.07)
+    private let accent = Color(red: 0.35, green: 0.85, blue: 1.0)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 40) {
             header
 
-            Divider()
-
-            HStack(alignment: .firstTextBaseline, spacing: 28) {
+            HStack(alignment: .top, spacing: 0) {
                 metric("Schläge", value: game.state.hasCourse ? "\(game.strokes)" : "–")
                 metric("Par", value: "\(game.par)")
                 metric("Bestwert", value: game.bestStrokes.map(String.init) ?? "–")
             }
 
-            Divider()
+            Spacer(minLength: 0)
 
-            VStack(alignment: .leading, spacing: 4) {
-                if let notice = game.notice {
-                    Text(notice)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(noticeColor)
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                Text(game.notice ?? " ")
+                    .font(.system(size: 96, weight: .heavy, design: .rounded))
+                    .foregroundStyle(noticeColor)
                 Text(game.state.statusText)
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 44, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.75))
             }
         }
-        .padding(28)
-        .frame(width: 520, alignment: .leading)
-        .glassBackgroundEffect()
+        .padding(70)
+        .frame(width: Self.designSize.width, height: Self.designSize.height, alignment: .topLeading)
+        .background(screenColor)
+        .overlay(alignment: .topTrailing) {
+            // Leichtes Raster wie auf einem Messbildschirm
+            Rectangle()
+                .stroke(accent.opacity(0.25), lineWidth: 4)
+                .padding(24)
+        }
+        .foregroundStyle(.white)
     }
 
     private var header: some View {
-        HStack {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .foregroundStyle(.red)
+        HStack(spacing: 24) {
+            Circle()
+                .fill(.red)
+                .frame(width: 36, height: 36)
             Text("VERSUCHSLABOR · MINIGOLF")
-                .font(.caption.weight(.heavy))
-                .tracking(2)
+                .font(.system(size: 48, weight: .heavy, design: .monospaced))
+                .tracking(6)
+                .foregroundStyle(accent)
             Spacer()
-            Text(game.attempt > 0 ? "Versuch #\(game.attempt)" : "Kein Versuch")
-                .font(.headline)
+            Text(game.attempt > 0 ? "VERSUCH #\(game.attempt)" : "KEIN VERSUCH")
+                .font(.system(size: 56, weight: .bold, design: .monospaced))
                 .monospacedDigit()
         }
     }
 
     private func metric(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title.uppercased())
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 40, weight: .semibold, design: .monospaced))
+                .foregroundStyle(accent.opacity(0.8))
             Text(value)
-                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .font(.system(size: 220, weight: .bold, design: .rounded))
                 .monospacedDigit()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var noticeColor: Color {

@@ -34,6 +34,8 @@ final class PutterInteraction {
     @ObservationIgnored var onStrike: (SIMD3<Float>) -> Void = { _ in }
 
     @ObservationIgnored private weak var course: Course?
+    /// Raum des Spielers (bewegt sich nicht mit der Welt); Bezug für die Zeigerbewegung.
+    @ObservationIgnored private weak var playerSpace: Entity?
     @ObservationIgnored private var dragStart: (pointer: SIMD3<Float>, club: SIMD3<Float>)?
     @ObservationIgnored private var headVelocity: SIMD3<Float> = .zero
     @ObservationIgnored private var lastUpdateTime: TimeInterval = 0
@@ -42,8 +44,10 @@ final class PutterInteraction {
     // MARK: - Einrichtung
 
     /// Verbindet die Interaktion mit der aktuellen Bahn (`nil` beim Reset).
-    func attach(_ course: Course?) {
+    /// - Parameter playerSpace: Entity, die sich mit dem Spieler bewegt (nicht mit der Welt).
+    func attach(_ course: Course?, playerSpace: Entity?) {
         self.course = course
+        self.playerSpace = playerSpace
         dragStart = nil
         headVelocity = .zero
         headSpeed = 0
@@ -66,8 +70,8 @@ final class PutterInteraction {
     private func dragChanged(_ value: EntityTargetValue<DragGesture.Value>) {
         guard let course, course.club.contains(value.entity) else { return }
         let club = course.club
-        // Zeiger im Raum des Spielers messen (die Bahn kann verschoben und gedreht sein).
-        let playerSpace = course.root.parent ?? course.root
+        // Zeiger im Raum des Spielers messen (die Welt mit der Bahn kann verschoben und gedreht sein).
+        let playerSpace = self.playerSpace ?? course.root
         let pointer = value.convert(value.location3D, from: .local, to: playerSpace)
         let now = ProcessInfo.processInfo.systemUptime
 

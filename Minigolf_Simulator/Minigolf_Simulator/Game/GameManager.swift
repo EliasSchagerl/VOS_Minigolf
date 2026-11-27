@@ -40,8 +40,8 @@ final class GameManager {
     /// Aktuell erzeugte Bahn, `nil` im Zustand `ready`.
     @ObservationIgnored private(set) var course: Course?
 
-    /// Root, unter der die Bahn erzeugt wird (gleiche Basis wie der Hebel).
-    @ObservationIgnored private weak var setupRoot: Entity?
+    /// Labor-Welt, in die die Bahn gesetzt wird; bewegt sich beim „Zum-Ball-Ziehen“.
+    @ObservationIgnored private weak var world: Entity?
     @ObservationIgnored private var subscribers: [(GameEvent) -> Void] = []
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var repositionTask: Task<Void, Never>?
@@ -54,9 +54,9 @@ final class GameManager {
 
     // MARK: - Einrichtung
 
-    /// Legt fest, unter welcher Root die Bahn erzeugt wird.
-    func attach(to root: Entity) {
-        setupRoot = root
+    /// Legt fest, in welche Welt-Gruppe die Bahn gesetzt wird (Parent = Raum des Spielers).
+    func attach(world: Entity) {
+        self.world = world
     }
 
     /// Registriert einen Empfänger für Spielereignisse.
@@ -125,25 +125,27 @@ final class GameManager {
         }
     }
 
-    /// „Zieht“ den Spieler zum Ball: Da sich der Spieler nicht bewegen lässt, gleitet die Bahn
-    /// so, dass der Ball wieder an der Startposition vor dem Spieler liegt und das Loch
-    /// geradeaus (−Z) zeigt. Der Putter wird vorher hinter den Ball gestellt.
-    /// Hebel, Monitor und Konfetti bleiben beim Spieler.
+    /// „Zieht“ den Spieler zum Ball: Da sich der Spieler nicht bewegen lässt, gleitet die ganze
+    /// Labor-Welt (Raum, Glaskasten, Bahn …) so, dass der Ball wieder an der Startposition vor
+    /// dem Spieler liegt und das Loch geradeaus (−Z) zeigt. Der Putter wird vorher hinter den
+    /// Ball gestellt. Hebel, Monitor und Konfetti bleiben beim Spieler.
     private func bringBallToPlayer(_ course: Course, completion: @escaping () -> Void) {
+        guard let world else { return }
         CourseBuilder.placeClubBehindBall(in: course)
 
+        // Ball und Richtung im Raum der Welt (die Bahn liegt ungedreht in der Welt).
         let direction = CourseBuilder.directionToHole(in: course)
         let rotation = simd_quatf(angle: -CourseBuilder.yaw(facing: direction), axis: [0, 1, 0])
-        let rotatedBall = rotation.act(course.ball.position)
+        let rotatedBall = rotation.act(course.ball.position(relativeTo: world))
         let start = CourseBuilder.ballStartPosition
 
         let target = Transform(
             scale: .one,
             rotation: rotation,
-            translation: [start.x - rotatedBall.x, course.root.position.y, start.z - rotatedBall.z]
+            translation: [start.x - rotatedBall.x, world.position.y, start.z - rotatedBall.z]
         )
-        course.root.move(to: target, relativeTo: course.root.parent,
-                         duration: Self.repositionDuration, timingFunction: .easeInOut)
+        world.move(to: target, relativeTo: world.parent,
+                   duration: Self.repositionDuration, timingFunction: .easeInOut)
 
         repositionTask?.cancel()
         repositionTask = Task { [weak self] in
@@ -197,7 +199,7 @@ final class GameManager {
     // MARK: - Ablauf
 
     private func startExperiment() {
-        guard let setupRoot else { return }
+        guard let world else { return }
         transition(to: .activating)
         attempt += 1
         strokes = 0
@@ -212,7 +214,7 @@ final class GameManager {
             boundsMax: CourseBuilder.ballBounds.max,
             onEvent: { [weak self] event in self?.handle(event) }
         ))
-        setupRoot.addChild(newCourse.root)
+        world.addChild(newCourse.root)
         course = newCourse
         playAppearAnimation(for: newCourse.root)
         publish(.experimentStarted(attempt: attempt))
@@ -238,6 +240,11 @@ final class GameManager {
         course = nil
         strokes = 0
         notice = nil
+        // Welt gleitet zurück in die Ausgangslage, damit der nächste Versuch gleich beginnt.
+        if let world {
+            world.move(to: Transform.identity, relativeTo: world.parent,
+                       duration: Self.repositionDuration, timingFunction: .easeInOut)
+        }
         transition(to: .ready)
         publish(.reset)
     }

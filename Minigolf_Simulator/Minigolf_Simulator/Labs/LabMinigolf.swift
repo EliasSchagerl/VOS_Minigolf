@@ -2,13 +2,14 @@
 //
 //  Title: Minigolf
 //
-//  Subtitle: Mixed-Reality Minigolf
+//  Subtitle: Minigolf im Versuchslabor
 //
-//  Description: Start-Hebel („Experiment starten“) seitlich vor dem Spieler. Ein Zug bis 60° startet
-//  das Experiment (Bahn mit Banden, Ball, Loch und Putter erscheint), der nächste Zug setzt zurück.
-//  Der Putter wird per Drag bewegt und schlägt den Ball; ein Labor-Monitor zeigt den Spielstand.
+//  Description: Der Spieler steht in einem Glaskasten mitten in einem Labor, beobachtet von
+//  Kameras und Forschern. Ein Zug am Hebel startet das Experiment (Bahn erscheint), der nächste
+//  setzt zurück. Der Putter wird per Drag bewegt; nach jedem Schlag gleitet die Welt zum Ball.
+//  Der Spielstand erscheint auf einem großen Wandbildschirm im Labor.
 //
-//  Type: Mixed Immersive Space
+//  Type: Progressive Immersive Space
 //
 
 import RealityKit
@@ -16,50 +17,71 @@ import SwiftUI
 
 struct LabMinigolf: View {
 
-    /// Position der Hebelkonsole relativ zum Immersive-Space-Ursprung.
-    /// Der Ursprung liegt auf dem Boden unter dem Spieler, Blickrichtung −Z.
+    /// Position der Hebelkonsole relativ zum Spieler (Immersive-Space-Ursprung, Boden, Blick −Z).
     /// Die Konsole steht rechts vorne, damit sie nicht über der Bahn steht.
     static let leverPosition: SIMD3<Float> = [0.7, 0, -0.6]
-    /// Labor-Monitor links vorne, leicht über Augenhöhe.
-    static let monitorPosition: SIMD3<Float> = [-0.85, 1.45, -1.3]
     /// Konfetti-Startpunkt: über der Bahn, etwas über Augenhöhe.
     static let confettiPosition: SIMD3<Float> = [0, 1.4, -1.5]
+    /// Ungefähre Kopfposition des Spielers (ohne Head-Tracking): Blickziel für Kameras und Forscher.
+    static let playerHeadPosition: SIMD3<Float> = [0, 1.55, 0]
 
     @State private var game = GameManager()
+    @State private var labWorld = LabWorld()
     @State private var leverInteraction = LeverInteraction(lever: LeverEntity())
     @State private var putterInteraction = PutterInteraction()
     @State private var confetti = ConfettiEntity()
+    @State private var reactions: LabReactionController?
 
     init() {
         BallMonitorComponent.registerComponent()
         BallMonitorSystem.registerSystem()
+        ObserverCameraComponent.registerComponent()
+        ObserverCameraSystem.registerSystem()
+        ResearcherComponent.registerComponent()
+        ResearcherSystem.registerSystem()
     }
 
     var body: some View {
         RealityView { content, attachments in
-            // Gemeinsame Root für Hebel, Monitor und Bahn.
+            // Raum des Spielers: bewegt sich nie. Die Labor-Welt darin gleitet beim „Zum-Ball-Ziehen“.
             let setupRoot = Entity()
             setupRoot.name = "minigolfSetupRoot"
+            setupRoot.addChild(labWorld.root)
 
             let lever = leverInteraction.lever
             lever.position = Self.leverPosition
             lever.orientation = Self.facingPlayer(from: Self.leverPosition)
+            lever.components.set(GroundingShadowComponent(castsShadow: true))
+            setupRoot.addChild(lever)
 
             confetti.position = Self.confettiPosition
-
-            setupRoot.addChild(lever)
             setupRoot.addChild(confetti)
 
-            if let monitor = attachments.entity(for: "labMonitor") {
-                monitor.position = Self.monitorPosition
-                monitor.orientation = Self.facingPlayer(from: Self.monitorPosition)
-                setupRoot.addChild(monitor)
+            // Scoreboard auf dem großen Wandbildschirm an der Stirnwand (wandert mit der Welt).
+            if let scoreboard = attachments.entity(for: "labMonitor") {
+                Self.fit(scoreboard, width: LabRoomEntity.scoreboardSize.x)
+                labWorld.room.scoreboardAnchor.addChild(scoreboard)
             }
 
             content.add(setupRoot)
 
-            // Verdrahtung: Eingaben → GameManager → Ereignisse → Effekte/Interaktionen.
-            game.attach(to: setupRoot)
+            // Blickziele: Kameras verfolgen den Ball (sonst den Spieler),
+            // Forscher schauen dem rollenden Ball nach und sonst zum Spieler.
+            let playerHead = Self.playerHeadPosition
+            labWorld.configureTargets(
+                camera: { [game] in
+                    game.course?.ball.position(relativeTo: nil) ?? playerHead
+                },
+                researcher: { [game] in
+                    if game.state == .ballRolling, let ball = game.course?.ball {
+                        return ball.position(relativeTo: nil)
+                    }
+                    return playerHead
+                }
+            )
+
+            // Verdrahtung: Eingaben → GameManager → Ereignisse → Effekte/Labor/Interaktionen.
+            game.attach(world: labWorld.root)
             leverInteraction.onPull = { [game] in
                 game.leverPulled()
             }
@@ -69,18 +91,27 @@ struct LabMinigolf: View {
             putterInteraction.onStrike = { [game] velocity in
                 game.strike(ballVelocity: velocity)
             }
+
+            let reactionController = LabReactionController(world: labWorld)
+            reactions = reactionController
             game.subscribe { [game, confetti, putterInteraction] event in
+                reactionController.handle(event)
                 switch event {
                 case .experimentStarted:
                     confetti.burst()
-                    putterInteraction.attach(game.course)
+                    putterInteraction.attach(game.course, playerSpace: setupRoot)
                 case .holed:
                     confetti.burst()
                 case .reset:
-                    putterInteraction.attach(nil)
+                    putterInteraction.attach(nil, playerSpace: nil)
                 default:
                     break
                 }
+            }
+        } update: { _, attachments in
+            // Falls die Attachment-Größe beim ersten Aufbau noch nicht feststand: erneut einpassen.
+            if let scoreboard = attachments.entity(for: "labMonitor") {
+                Self.fit(scoreboard, width: LabRoomEntity.scoreboardSize.x)
             }
         } attachments: {
             Attachment(id: "labMonitor") {
@@ -89,6 +120,13 @@ struct LabMinigolf: View {
         }
         .gesture(leverInteraction.gesture)
         .simultaneousGesture(putterInteraction.gesture)
+    }
+
+    /// Skaliert ein Attachment so, dass seine Breite `width` Meter beträgt.
+    private static func fit(_ attachment: Entity, width: Float) {
+        let currentWidth = attachment.visualBounds(relativeTo: attachment).extents.x
+        guard currentWidth > 0.001 else { return }
+        attachment.scale = .init(repeating: width / currentWidth)
     }
 
     /// Drehung um Y, sodass die lokale +Z-Achse vom Punkt aus zum Spieler am Ursprung zeigt.

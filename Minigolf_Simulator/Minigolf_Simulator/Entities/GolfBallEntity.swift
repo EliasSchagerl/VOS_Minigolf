@@ -31,6 +31,7 @@ final class GolfBallEntity: Entity {
         addChild(ball)
 
         components.set(CollisionComponent(shapes: [.generateSphere(radius: Self.radius)]))
+        components.set(GroundingShadowComponent(castsShadow: true))
     }
 
     // MARK: - Physik
