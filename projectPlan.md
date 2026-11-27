@@ -106,7 +106,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 0 | Technische Entscheidungen | 🟡 teilweise (Ursprung-Korrektur verifizieren, Physik-Spike offen) |
 | 1 | Projekt einrichten | 🟡 teilweise (Test auf Simulator/Gerät offen) |
 | 2 | Hebel erstellen und platzieren | 🟢 erledigt (im Simulator geprüft) |
-| 3 | Hebel greifen und bewegen | ⚪ offen |
+| 3 | Hebel greifen und bewegen | 🟡 umgesetzt, Test im Simulator/Gerät offen |
 | 4 | Minigolf-Objekte | ⚪ offen |
 | 5 | Zustände und Ablauf | ⚪ offen |
 | 6 | Ballphysik und Schlagen | ⚪ offen |
@@ -162,15 +162,17 @@ Aufgaben:
 **Ziel:** Der Spieler kann den Hebel tatsächlich greifen und nach unten ziehen.
 
 Aufgaben:
-- [ ] Die benötigten RealityKit-Komponenten für Eingabe und Interaktion einrichten (`InputTargetComponent`, Kollisionsformen, Hover-Effekt).
-- [ ] Den beweglichen Griff als interaktives Objekt vorbereiten; Vorlage: `HoverRotateModifier.swift`.
-- [ ] Handbasierte Drag-Interaktion auf dem Gerät und Maus-/Trackpad-Drag als Simulator-Fallback implementieren.
-- [ ] Die Drag-Geste per `.targetedToEntity(_:)` auf den Hebelgriff beschränken (wichtig, sobald auch der Putter per Drag bewegt wird).
-- [ ] Die Bewegung auf die Rotation um die X-Achse beschränken (0°–60°).
-- [ ] Den aktuellen Winkel auswerten und den Auslösepunkt bei ≈ 60° festlegen.
-- [ ] Ein `hasTriggered`-Flag **pro Zyklus** verwenden, damit ein Zug genau ein Ereignis auslöst.
-- [ ] Nach der Auslösung den Hebel zurückfedern lassen und das Flag erst beim Reset zurücksetzen.
-- [ ] Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`).
+- [x] Die benötigten RealityKit-Komponenten für Eingabe und Interaktion einrichten (`InputTargetComponent`, Kollisionsformen, Hover-Effekt).
+- [x] Den beweglichen Griff als interaktives Objekt vorbereiten; Vorlage: `HoverRotateModifier.swift`.
+- [x] Handbasierte Drag-Interaktion auf dem Gerät und Maus-/Trackpad-Drag als Simulator-Fallback implementieren.
+- [x] Die Drag-Geste auf den Hebelgriff beschränken (wichtig, sobald auch der Putter per Drag bewegt wird). *(umgesetzt mit `.targetedToAnyEntity()` + Prüfung `lever.isHandlePart(_:)`)*
+- [x] Die Bewegung auf die Rotation um die X-Achse beschränken (0°–60°).
+- [x] Den aktuellen Winkel auswerten und den Auslösepunkt bei ≈ 60° festlegen. *(Auslösung ab 58°)*
+- [x] Ein `hasTriggered`-Flag **pro Zyklus** verwenden, damit ein Zug genau ein Ereignis auslöst.
+- [x] Nach der Auslösung den Hebel zurückfedern lassen; das Flag wird erst beim Loslassen (Ende des Zugs) zurückgesetzt.
+- [x] Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`). *(Signal `onReset` steht; das Entfernen des Setups folgt mit Phase 4/5)*
+- [x] Auslöse-Test: Bei Aktivierung wird ein Konfetti-Burst (`ConfettiEntity`) abgefeuert.
+- [ ] Auslösung und Reset im Simulator und auf dem Gerät testen.
 
 **Ergebnis:** Der Hebel lässt sich mit der Hand (Gerät) bzw. Maus (Simulator) greifen und nach unten ziehen. Beim Erreichen von ≈ 60° wird genau ein Aktivierungsereignis ausgelöst; der nächste Zug löst den Reset aus.
 
@@ -349,6 +351,7 @@ Minigolf_Simulator/
     │   ├── GolfHoleEntity.swift         (neu – Öffnung + Ring)
     │   ├── GolfSurfaceEntity.swift      (neu – grüne Fläche mit Physik)
     │   ├── GolfBorderEntity.swift       (neu – Banden)
+    │   ├── ConfettiEntity.swift         (neu – Konfetti-Burst, Auslöse-Test / Jubel-Effekt)
     │   └── Lab/
     │       ├── GlassBoxEntity.swift     (neu – Glaskasten mit Rahmen)
     │       ├── LabRoomEntity.swift      (neu – Raum, Möbel, Licht)
