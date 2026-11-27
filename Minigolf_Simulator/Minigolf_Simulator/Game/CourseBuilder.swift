@@ -56,6 +56,14 @@ enum CourseBuilder {
                 [surfaceCenter.x + halfW, surfaceCenter.z + halfL])
     }
 
+    /// Bereich, in dem sich die Ballmitte auf der Bahn befinden kann (X/Z, relativ zur Bahn-Gruppe).
+    static var ballBounds: (min: SIMD2<Float>, max: SIMD2<Float>) {
+        let halfW = GolfSurfaceEntity.width / 2 - GolfBallEntity.radius
+        let halfL = GolfSurfaceEntity.length / 2 - GolfBallEntity.radius
+        return ([surfaceCenter.x - halfW, surfaceCenter.z - halfL],
+                [surfaceCenter.x + halfW, surfaceCenter.z + halfL])
+    }
+
     /// Erzeugt die komplette Bahn als eine Gruppe.
     static func makeCourse() -> Course {
         let root = Entity()

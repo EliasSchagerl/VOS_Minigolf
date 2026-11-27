@@ -110,7 +110,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
-| 7 | Loch, Schlagzähler, Regeln | 🟡 teilweise vorgezogen (Ruhe, Schlagzähler, Absturz) |
+| 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (im Simulator geprüft) |
 | 8 | Labor-Welt | ⚪ offen |
 | 9 | Seismischer Putt | ⚪ offen |
 | 10 | Testen und Präsentation | ⚪ offen |
@@ -241,13 +241,15 @@ Aufgaben:
 **Ziel:** Ein vollständiges Spiel auf einer Bahn: schlagen, zählen, einlochen.
 
 Aufgaben:
-- [ ] **`BallMonitorSystem`** (eigenes RealityKit-`System`), das jeden Frame prüft:
-  - [x] **Ruhe-Erkennung:** *(vereinfacht in `GameManager.update` umgesetzt; Umzug ins `BallMonitorSystem` offen)* Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
-  - [ ] **Einloch-Erkennung:** Horizontaler Abstand zur Lochmitte < (Lochradius − ½ Ballradius) **und** Geschwindigkeit < ~1,0 m/s → Ball einlochen. Schneller → Ball rollt über das Loch, mit kleiner Ablenkung als „Lip-out“.
-  - [ ] **Aus-Erkennung:** *(Absturz unter die Bahn + Strafschlag bereits umgesetzt; Prüfung der Bahngrenzen offen)* Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
-- [ ] **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
-- [ ] **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis.
-- [ ] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, an der Glaswand bzw. auf einem Monitor-Gestell platziert. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament.
+- [x] **`BallMonitorSystem`** (eigenes RealityKit-`System` mit `BallMonitorComponent` am Ball), das jeden Frame prüft und genau ein Ergebnis an den `GameManager` meldet:
+  - [x] **Ruhe-Erkennung:** Geschwindigkeit < ~0,02 m/s für 0,3 s → Ball anhalten (Geschwindigkeit nullen), Ruheposition merken, Zustand `aiming`, Ereignis `ballStopped`.
+  - [x] **Einloch-Erkennung:** Horizontaler Abstand zur Lochmitte < (Lochradius − ½ Ballradius) **und** Geschwindigkeit < ~1,0 m/s → Ball einlochen. Schneller → Ball rollt über das Loch, mit kleiner Ablenkung als „Lip-out“.
+  - [x] **Aus-Erkennung:** Ball unterhalb der Spielfläche oder außerhalb der Bahngrenzen → Ball an letzte Ruheposition zurücksetzen, +1 Strafschlag, Ereignis `outOfBounds`.
+- [x] **Einloch-Animation:** Physik des Balls deaktivieren, Ball zur Lochmitte ziehen und absinken lassen, Zustand `holed`, Ereignis `holed(strokes:par:)`.
+- [x] **Zählung im `GameManager`:** Schläge der aktuellen Bahn, Par (z. B. 3), Anzahl Versuche (Hebelzüge seit App-Start), bestes Ergebnis. *(plus Ergebnisname: Hole-in-One, Birdie, Par, Bogey …)*
+- [x] **Labor-Monitor:** SwiftUI-View als `RealityView`-Attachment, vorerst frei schwebend links vorne (`[-0.85, 1.45, -1.3]`, zum Spieler gedreht); Umzug an die Glaswand in Phase 8. Inhalt: „Versuch #n“, „Schläge: x / Par 3“, Status-Hinweise („Ball rollt…“, „Seismischer Putt verfügbar“, „Eingelocht!“). Ersetzt das bisherige Debug-Ornament. *(„Seismischer Putt verfügbar“ folgt in Phase 9)*
+- [x] Konfetti auch beim Einlochen (Abonnent auf `holed`).
+- [x] Einlochen, Lip-out, Aus und Monitor im Simulator testen. *(im Simulator geprüft)*
 
 **Ergebnis:** Ein Durchgang ist komplett spielbar: Schläge werden gezählt, Einlochen und Ausrollen werden zuverlässig erkannt, das Ergebnis erscheint auf dem Labor-Monitor.
 

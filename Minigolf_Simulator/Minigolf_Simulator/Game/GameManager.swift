@@ -3,10 +3,12 @@
 //  Minigolf_Simulator
 //
 //  Steuert den Spielablauf: Zustandswechsel, Erzeugen und Entfernen der Bahn, Reset,
-//  Schläge und Versuchszählung. Veröffentlicht `GameEvent`s an alle Abonnenten.
+//  Schläge, Einlochen sowie Schlag- und Versuchszählung. Veröffentlicht `GameEvent`s
+//  an alle Abonnenten.
 //
 //  Der GameManager kennt weder Hebel noch Putter-Geste. Er bekommt nur Signale
-//  („Hebel gezogen“, „Ball getroffen“) und entscheidet anhand des Zustands, was passiert.
+//  („Hebel gezogen“, „Ball getroffen“, Ergebnisse des `BallMonitorSystem`) und
+//  entscheidet anhand des Zustands, was passiert.
 //
 
 import RealityKit
@@ -18,12 +20,20 @@ final class GameManager {
 
     /// Dauer der Einblend-Animation der Bahn.
     static let activationDuration: TimeInterval = 0.5
+    /// Par der Bahn.
+    static let par = 3
 
     private(set) var state: GameState = .ready
-    /// Anzahl gestarteter Experimente seit App-Start.
+    /// Anzahl gestarteter Experimente (Hebelzüge zum Start) seit App-Start.
     private(set) var attempt = 0
     /// Schläge auf der aktuellen Bahn (inkl. Strafschläge).
     private(set) var strokes = 0
+    /// Bestes Ergebnis (wenigste Schläge bis zum Einlochen) seit App-Start.
+    private(set) var bestStrokes: Int?
+    /// Kurzer Hinweis zum letzten Ereignis (z. B. „Aus! +1 Strafschlag“), `nil` = keiner.
+    private(set) var notice: String?
+
+    var par: Int { Self.par }
 
     /// Aktuell erzeugte Bahn, `nil` im Zustand `ready`.
     @ObservationIgnored private(set) var course: Course?
@@ -35,8 +45,6 @@ final class GameManager {
 
     /// Letzte Ruheposition des Balls (relativ zur Bahn) – Ziel beim Zurücksetzen.
     @ObservationIgnored private var lastRestPosition: SIMD3<Float> = CourseBuilder.ballStartPosition
-    /// Wie lange der Ball schon unter der Ruhe-Schwelle liegt.
-    @ObservationIgnored private var slowTime: Double = 0
 
     /// `true`, wenn der Ball gerade geschlagen werden darf.
     var canStrike: Bool { state == .aiming }
@@ -73,35 +81,81 @@ final class GameManager {
         guard canStrike, let course else { return }
         course.ball.launch(velocity: ballVelocity)
         strokes += 1
-        slowTime = 0
+        notice = nil
+        setMonitorActive(true)
         transition(to: .ballRolling)
         publish(.strokeTaken(strokes: strokes))
     }
 
-    /// Pro Frame aufrufen (SceneEvents.Update). Erkennt Ruhe und Herunterfallen.
-    /// Vereinfachte Vorstufe; die vollständige Überwachung inkl. Loch folgt in Phase 7.
-    func update(deltaTime: Double) {
+    // MARK: - Ballüberwachung
+
+    private func handle(_ event: BallMonitorEvent) {
         guard state == .ballRolling, let course else { return }
         let ball = course.ball
 
-        if ball.position.y < CourseBuilder.turfTopY + BallPhysicsConfig.fallOffHeight {
+        switch event {
+        case .stopped:
+            ball.stop()
+            lastRestPosition = ball.position
+            transition(to: .aiming)
+            publish(.ballStopped)
+
+        case .outOfBounds:
             ball.stop(at: lastRestPosition, relativeTo: course.root)
-            strokes += 1 // Strafschlag
+            strokes += 1
+            notice = "Aus! +1 Strafschlag"
             transition(to: .aiming)
             publish(.outOfBounds)
-            return
-        }
 
-        if simd_length(ball.velocity) < BallPhysicsConfig.restSpeedThreshold {
-            slowTime += deltaTime
-            if slowTime >= BallPhysicsConfig.restDuration {
-                ball.stop()
-                lastRestPosition = ball.position
-                transition(to: .aiming)
-                publish(.ballStopped)
+        case .holed:
+            sinkBall(ball, into: course)
+            if bestStrokes.map({ strokes < $0 }) ?? true {
+                bestStrokes = strokes
             }
+            notice = Self.scoreName(strokes: strokes, par: Self.par)
+            transition(to: .holed)
+            publish(.holed(strokes: strokes, par: Self.par))
+        }
+    }
+
+    private func setMonitorActive(_ active: Bool) {
+        guard let ball = course?.ball, var monitor = ball.components[BallMonitorComponent.self] else { return }
+        if active {
+            monitor.activate()
         } else {
-            slowTime = 0
+            monitor.isActive = false
+        }
+        ball.components.set(monitor)
+    }
+
+    /// Ball wird zur Lochmitte gezogen und sinkt unter die Rasenoberfläche.
+    private func sinkBall(_ ball: GolfBallEntity, into course: Course) {
+        ball.disablePhysics()
+        let hole = course.hole.position
+
+        var lip = ball.transform
+        lip.translation = [hole.x, CourseBuilder.turfTopY + GolfBallEntity.radius * 0.6, hole.z]
+        ball.move(to: lip, relativeTo: course.root, duration: 0.12, timingFunction: .easeOut)
+
+        Task { [weak ball, weak root = course.root] in
+            try? await Task.sleep(for: .seconds(0.12))
+            guard let ball, let root else { return }
+            var bottom = ball.transform
+            bottom.translation = [hole.x, CourseBuilder.turfTopY - GolfBallEntity.radius * 2, hole.z]
+            ball.move(to: bottom, relativeTo: root, duration: 0.3, timingFunction: .easeIn)
+        }
+    }
+
+    /// Bezeichnung des Ergebnisses relativ zum Par.
+    static func scoreName(strokes: Int, par: Int) -> String {
+        if strokes == 1 { return "Hole-in-One!" }
+        switch strokes - par {
+        case ...(-2): return "Eagle!"
+        case -1: return "Birdie!"
+        case 0: return "Par"
+        case 1: return "Bogey"
+        case 2: return "Double Bogey"
+        default: return "+\(strokes - par) über Par"
         }
     }
 
@@ -112,9 +166,17 @@ final class GameManager {
         transition(to: .activating)
         attempt += 1
         strokes = 0
+        notice = nil
         lastRestPosition = CourseBuilder.ballStartPosition
 
         let newCourse = CourseBuilder.makeCourse()
+        newCourse.ball.components.set(BallMonitorComponent(
+            holeCenter: newCourse.hole.position,
+            turfTopY: CourseBuilder.turfTopY,
+            boundsMin: CourseBuilder.ballBounds.min,
+            boundsMax: CourseBuilder.ballBounds.max,
+            onEvent: { [weak self] event in self?.handle(event) }
+        ))
         setupRoot.addChild(newCourse.root)
         course = newCourse
         playAppearAnimation(for: newCourse.root)
@@ -134,9 +196,11 @@ final class GameManager {
     func reset() {
         activationTask?.cancel()
         activationTask = nil
+        setMonitorActive(false)
         course?.root.removeFromParent()
         course = nil
         strokes = 0
+        notice = nil
         transition(to: .ready)
         publish(.reset)
     }

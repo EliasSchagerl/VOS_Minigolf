@@ -35,11 +35,11 @@ enum GameState: Equatable, Sendable {
     /// Kurzer Statustext für Anzeigen.
     var statusText: String {
         switch self {
-        case .ready: "Bereit – Hebel bis 60° ziehen"
+        case .ready: "Hebel ziehen, um das Experiment zu starten"
         case .activating: "Experiment wird gestartet …"
-        case .aiming: "Experiment aktiv – erneut ziehen zum Zurücksetzen"
+        case .aiming: "Bereit zum Schlag"
         case .ballRolling: "Ball rollt …"
-        case .holed: "Eingelocht!"
+        case .holed: "Eingelocht! Hebel ziehen für einen neuen Versuch"
         }
     }
 }

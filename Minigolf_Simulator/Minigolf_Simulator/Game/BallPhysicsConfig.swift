@@ -51,7 +51,7 @@ enum BallPhysicsConfig {
     /// Kopfgeschwindigkeit gilt als veraltet, wenn das letzte Drag-Update länger her ist (s).
     static let headVelocityMaxAge: Double = 0.12
 
-    // MARK: Ruhe (vereinfachte Vorstufe zu Phase 7)
+    // MARK: Ruhe und Aus (ausgewertet im BallMonitorSystem)
 
     /// Unterhalb dieser Geschwindigkeit gilt der Ball als ruhend (m/s).
     static let restSpeedThreshold: Float = 0.02

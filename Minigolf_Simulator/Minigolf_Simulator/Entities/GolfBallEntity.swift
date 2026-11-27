@@ -50,6 +50,12 @@ final class GolfBallEntity: Entity {
         components.set(PhysicsMotionComponent())
     }
 
+    /// Schaltet die Physik ab (z. B. für die Einloch-Animation).
+    func disablePhysics() {
+        components.remove(PhysicsBodyComponent.self)
+        components.remove(PhysicsMotionComponent.self)
+    }
+
     /// Aktuelle Geschwindigkeit (Raum der Physiksimulation).
     var velocity: SIMD3<Float> {
         components[PhysicsMotionComponent.self]?.linearVelocity ?? .zero
