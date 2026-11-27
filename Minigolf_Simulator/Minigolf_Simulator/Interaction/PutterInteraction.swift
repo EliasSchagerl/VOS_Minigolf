@@ -3,7 +3,8 @@
 //  Minigolf_Simulator
 //
 //  Bewegt den Putter per Drag (Hand-Pinch auf dem Gerät, Maus im Simulator),
-//  misst die Schlägerkopf-Geschwindigkeit und erkennt Treffer am Ball.
+//  misst die Schlägerkopf-Geschwindigkeit, erkennt Treffer am Ball und den Schlag
+//  auf den Rasen (Seismischer Putt; im Simulator per Doppelklick).
 //
 //  Bewegung:
 //  - Der Schlägerkopf gleitet auf der Rasenoberfläche (Höhe fest) und bleibt innerhalb der Banden.
@@ -32,6 +33,18 @@ final class PutterInteraction {
     @ObservationIgnored var canStrike: () -> Bool = { false }
     /// Treffer: gewünschte Ballgeschwindigkeit im Raum der Bahn.
     @ObservationIgnored var onStrike: (SIMD3<Float>) -> Void = { _ in }
+    /// Ist der Seismische Putt gerade möglich? (Vom GameManager vorgegeben.)
+    @ObservationIgnored var canSlam: () -> Bool = { false }
+    /// Schlägerkopf hat kräftig auf den Rasen geschlagen (Position im Raum der Bahn).
+    @ObservationIgnored var onSlam: (SIMD3<Float>) -> Void = { _ in }
+
+    // MARK: Bodenschlag (Seismischer Putt)
+    /// Mindest-Abwärtsgeschwindigkeit des Kopfs beim Aufprall auf den Rasen (m/s).
+    static let minSlamSpeed: Float = 1.5
+    /// So hoch lässt sich der Kopf auf dem Gerät anheben (m).
+    static let maxLift: Float = 0.5
+    /// Ausholhöhe der automatischen Schlagbewegung (Doppelklick im Simulator).
+    static let autoSlamLift: Float = 0.3
 
     @ObservationIgnored private weak var course: Course?
     /// Raum des Spielers (bewegt sich nicht mit der Welt); Bezug für die Zeigerbewegung.
@@ -40,6 +53,10 @@ final class PutterInteraction {
     @ObservationIgnored private var headVelocity: SIMD3<Float> = .zero
     @ObservationIgnored private var lastUpdateTime: TimeInterval = 0
     @ObservationIgnored private var lastHitTime: TimeInterval = -.infinity
+    /// Vertikale Kopfgeschwindigkeit (ungeglättet, damit ein schneller Schlag erkannt wird).
+    @ObservationIgnored private var verticalSpeed: Float = 0
+    /// Läuft gerade die automatische Schlagbewegung?
+    @ObservationIgnored private var isAutoSlamming = false
 
     // MARK: - Einrichtung
 
@@ -67,8 +84,42 @@ final class PutterInteraction {
             }
     }
 
+    /// Doppelklick/Doppel-Pinch auf den Putter: automatische Schlagbewegung auf den Rasen.
+    /// Maus-Fallback für den Seismischen Putt (im Simulator steuert die vertikale Maus-
+    /// bewegung bereits vor/zurück); funktioniert auch auf dem Gerät.
+    var slamTapGesture: some Gesture {
+        TapGesture(count: 2)
+            .targetedToAnyEntity()
+            .onEnded { [weak self] value in
+                guard let self, let course = self.course, course.club.contains(value.entity) else { return }
+                self.performAutoSlam(course: course)
+            }
+    }
+
+    private func performAutoSlam(course: Course) {
+        guard canSlam(), !isAutoSlamming else { return }
+        isAutoSlamming = true
+        dragStart = nil
+        let club = course.club
+        let ground = club.transform
+
+        var lifted = ground
+        lifted.translation.y = CourseBuilder.turfTopY + Self.autoSlamLift
+        club.move(to: lifted, relativeTo: club.parent, duration: 0.22, timingFunction: .easeOut)
+
+        Task { [weak self, weak club] in
+            try? await Task.sleep(for: .seconds(0.24))
+            guard let club else { return }
+            club.move(to: ground, relativeTo: club.parent, duration: 0.07, timingFunction: .easeIn)
+            try? await Task.sleep(for: .seconds(0.07))
+            guard let self else { return }
+            self.isAutoSlamming = false
+            self.onSlam(ground.translation)
+        }
+    }
+
     private func dragChanged(_ value: EntityTargetValue<DragGesture.Value>) {
-        guard let course, course.club.contains(value.entity) else { return }
+        guard let course, course.club.contains(value.entity), !isAutoSlamming else { return }
         let club = course.club
         // Zeiger im Raum des Spielers messen (die Welt mit der Bahn kann verschoben und gedreht sein).
         let playerSpace = self.playerSpace ?? course.root
@@ -84,8 +135,12 @@ final class PutterInteraction {
 
         var playerDelta = pointer - start.pointer
         #if targetEnvironment(simulator)
-        // Maus hoch = vom Spieler weg (−Z im Raum des Spielers).
+        // Maus hoch = vom Spieler weg (−Z im Raum des Spielers). Anheben gibt es hier nicht.
         playerDelta.z -= playerDelta.y
+        let lift: Float = 0
+        #else
+        // Gerät: Hand heben hebt den Schläger (für den Seismischen Putt).
+        let lift = min(max(start.club.y - CourseBuilder.turfTopY + playerDelta.y, 0), Self.maxLift)
         #endif
         playerDelta.y = 0
         let delta = course.root.convert(direction: playerDelta, from: playerSpace)
@@ -93,14 +148,23 @@ final class PutterInteraction {
         let bounds = CourseBuilder.clubBounds
         let target = SIMD3<Float>(
             min(max(start.club.x + delta.x, bounds.min.x), bounds.max.x),
-            CourseBuilder.turfTopY,
+            CourseBuilder.turfTopY + lift,
             min(max(start.club.z + delta.z, bounds.min.y), bounds.max.y)
         )
 
         let previous = club.position
         club.position = target
         updateVelocity(from: previous, to: target, now: now)
+        checkSlam(from: previous, to: target)
         checkHit(from: previous, to: target, now: now, course: course)
+    }
+
+    /// Kopf schlägt von oben schnell auf den Rasen → Seismischer Putt (falls verfügbar).
+    private func checkSlam(from previous: SIMD3<Float>, to current: SIMD3<Float>) {
+        let ground = CourseBuilder.turfTopY
+        guard previous.y > ground + 0.005, current.y <= ground + 0.0005,
+              verticalSpeed <= -Self.minSlamSpeed, canSlam() else { return }
+        onSlam(current)
     }
 
     private func dragEnded(_ value: EntityTargetValue<DragGesture.Value>) {
@@ -108,6 +172,13 @@ final class PutterInteraction {
         dragStart = nil
         headVelocity = .zero
         headSpeed = 0
+        verticalSpeed = 0
+        // Angehoben losgelassen: Schläger zurück auf den Rasen.
+        if !isAutoSlamming, course.club.position.y > CourseBuilder.turfTopY {
+            var grounded = course.club.transform
+            grounded.translation.y = CourseBuilder.turfTopY
+            course.club.move(to: grounded, relativeTo: course.club.parent, duration: 0.15, timingFunction: .easeIn)
+        }
     }
 
     // MARK: - Geschwindigkeit
@@ -116,6 +187,7 @@ final class PutterInteraction {
         let dt = max(now - lastUpdateTime, 1.0 / 240.0)
         lastUpdateTime = now
         var instant = (current - previous) / Float(dt)
+        verticalSpeed = instant.y
         instant.y = 0
         let smoothing = BallPhysicsConfig.headVelocitySmoothing
         headVelocity = headVelocity * smoothing + instant * (1 - smoothing)
@@ -127,6 +199,10 @@ final class PutterInteraction {
     private func checkHit(from p0: SIMD3<Float>, to p1: SIMD3<Float>, now: TimeInterval, course: Course) {
         guard canStrike(), now - lastHitTime >= BallPhysicsConfig.hitCooldown else { return }
         guard headSpeed >= BallPhysicsConfig.minHeadSpeed else { return }
+
+        // Angehobener Kopf (über dem Ball) trifft nicht.
+        let ballTop = CourseBuilder.turfTopY + 2 * GolfBallEntity.radius
+        if min(p0.y, p1.y) > ballTop { return }
 
         let ball = SIMD2<Float>(course.ball.position.x, course.ball.position.z)
         let half = SIMD2<Float>(GolfClubEntity.headSize.x / 2, GolfClubEntity.headSize.z / 2)

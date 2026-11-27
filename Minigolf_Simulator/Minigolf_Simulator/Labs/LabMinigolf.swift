@@ -29,6 +29,7 @@ struct LabMinigolf: View {
     @State private var labWorld = LabWorld()
     @State private var leverInteraction = LeverInteraction(lever: LeverEntity())
     @State private var putterInteraction = PutterInteraction()
+    @State private var trickShot = TrickShotInteraction()
     @State private var confetti = ConfettiEntity()
     @State private var reactions: LabReactionController?
 
@@ -91,19 +92,31 @@ struct LabMinigolf: View {
             putterInteraction.onStrike = { [game] velocity in
                 game.strike(ballVelocity: velocity)
             }
+            // Seismischer Putt: Putter meldet den Bodenschlag, TrickShotInteraction prüft und spielt Effekte.
+            putterInteraction.canSlam = { [game] in
+                game.canTrickShot
+            }
+            putterInteraction.onSlam = { [trickShot] impact in
+                trickShot.slam(at: impact)
+            }
+            trickShot.trigger = { [game] in
+                game.trickShot()
+            }
 
             let reactionController = LabReactionController(world: labWorld)
             reactions = reactionController
-            game.subscribe { [game, confetti, putterInteraction] event in
+            game.subscribe { [game, confetti, putterInteraction, trickShot] event in
                 reactionController.handle(event)
                 switch event {
                 case .experimentStarted:
                     confetti.burst()
                     putterInteraction.attach(game.course, playerSpace: setupRoot)
+                    trickShot.attach(game.course)
                 case .holed:
                     confetti.burst()
                 case .reset:
                     putterInteraction.attach(nil, playerSpace: nil)
+                    trickShot.attach(nil)
                 default:
                     break
                 }
@@ -120,6 +133,7 @@ struct LabMinigolf: View {
         }
         .gesture(leverInteraction.gesture)
         .simultaneousGesture(putterInteraction.gesture)
+        .simultaneousGesture(putterInteraction.slamTapGesture)
     }
 
     /// Skaliert ein Attachment so, dass seine Breite `width` Meter beträgt.

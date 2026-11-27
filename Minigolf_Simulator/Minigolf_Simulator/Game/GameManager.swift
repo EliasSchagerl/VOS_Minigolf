@@ -3,7 +3,7 @@
 //  Minigolf_Simulator
 //
 //  Steuert den Spielablauf: Zustandswechsel, Erzeugen und Entfernen der Bahn, Reset,
-//  Schläge, Einlochen sowie Schlag- und Versuchszählung. Veröffentlicht `GameEvent`s
+//  Schläge, Seismischer Putt, Einlochen sowie Schlag- und Versuchszählung. Veröffentlicht `GameEvent`s
 //  an alle Abonnenten.
 //
 //  Der GameManager kennt weder Hebel noch Putter-Geste. Er bekommt nur Signale
@@ -25,6 +25,17 @@ final class GameManager {
     /// Dauer, mit der die Bahn nach einem Schlag zum Spieler gleitet.
     static let repositionDuration: TimeInterval = 0.8
 
+    // MARK: Seismischer Putt
+    /// Maximaler Abstand Ball–Lochmitte, ab dem der Seismische Putt verfügbar ist (m).
+    static let trickShotRange: Float = 0.25
+    /// Ankunftsgeschwindigkeit am Loch, auf die der Hüpfer zielt (m/s, unter der Einfang-Grenze).
+    static let trickShotArrivalSpeed: Float = 0.3
+    /// Aufwärtsgeschwindigkeit des Hüpfers (m/s) – ca. 3 cm Sprunghöhe.
+    static let trickShotHopSpeed: Float = 0.75
+    /// Zufällige Streuung: Richtung (±Radiant) und Stärke (Faktor) – entscheidet über Treffer oder Lip-out.
+    static let trickShotAngleScatter: Float = 9 * .pi / 180
+    static let trickShotSpeedScatter: ClosedRange<Float> = 0.9...1.15
+
     private(set) var state: GameState = .ready
     /// Anzahl gestarteter Experimente (Hebelzüge zum Start) seit App-Start.
     private(set) var attempt = 0
@@ -34,6 +45,10 @@ final class GameManager {
     private(set) var bestStrokes: Int?
     /// Kurzer Hinweis zum letzten Ereignis (z. B. „Aus! +1 Strafschlag“), `nil` = keiner.
     private(set) var notice: String?
+    /// Seismischer Putt gerade möglich (Ball ruht nah am Loch, auf dieser Bahn noch nicht benutzt).
+    private(set) var isTrickShotAvailable = false
+    /// Seismischer Putt auf dieser Bahn bereits benutzt (einmal pro Bahn).
+    private(set) var hasUsedTrickShot = false
 
     var par: Int { Self.par }
 
@@ -51,6 +66,20 @@ final class GameManager {
 
     /// `true`, wenn der Ball gerade geschlagen werden darf.
     var canStrike: Bool { state == .aiming }
+    /// `true`, wenn der Seismische Putt jetzt ausgelöst werden darf.
+    var canTrickShot: Bool { state == .aiming && isTrickShotAvailable }
+
+    /// Statuszeile für das Scoreboard (berücksichtigt den Seismischen Putt).
+    var statusText: String {
+        if canTrickShot {
+            #if targetEnvironment(simulator)
+            return "Seismischer Putt: Doppelklick auf den Putter"
+            #else
+            return "Seismischer Putt: Schläger kräftig auf den Rasen schlagen"
+            #endif
+        }
+        return state.statusText
+    }
 
     // MARK: - Einrichtung
 
@@ -85,9 +114,62 @@ final class GameManager {
         course.ball.launch(velocity: ballVelocity)
         strokes += 1
         notice = nil
+        setTrickShotAvailable(false)
         setMonitorActive(true)
         transition(to: .ballRolling)
         publish(.strokeTaken(strokes: strokes))
+    }
+
+    /// Seismischer Putt: Der Ball hüpft Richtung Loch. Zählt als Schlag, einmal pro Bahn.
+    /// Die Stärke wird aus dem Abstand berechnet, eine kleine Streuung entscheidet über Erfolg.
+    /// - Returns: `true`, wenn der Trickschlag ausgelöst wurde (für die Effekte).
+    @discardableResult
+    func trickShot() -> Bool {
+        guard canTrickShot, let course else { return false }
+        let ball = course.ball.position
+        let hole = course.hole.position
+        let toHole = SIMD2<Float>(hole.x - ball.x, hole.z - ball.z)
+        let distance = simd_length(toHole)
+        let direction = distance > 0.001 ? toHole / distance : CourseBuilder.directionToHole(in: course)
+
+        // Gedämpfte Bewegung: v(s) ≈ v0 − k·s  →  v0 = k·d + Ankunftsgeschwindigkeit
+        let baseSpeed = BallPhysicsConfig.ballLinearDamping * distance + Self.trickShotArrivalSpeed
+        let speed = baseSpeed * Float.random(in: Self.trickShotSpeedScatter)
+        let angle = Float.random(in: -Self.trickShotAngleScatter...Self.trickShotAngleScatter)
+        let horizontal = simd_quatf(angle: angle, axis: [0, 1, 0]).act(SIMD3<Float>(direction.x, 0, direction.y)) * speed
+
+        course.ball.launch(velocity: horizontal + [0, Self.trickShotHopSpeed, 0])
+        strokes += 1
+        hasUsedTrickShot = true
+        setTrickShotAvailable(false)
+        notice = "Seismischer Putt!"
+        setMonitorActive(true)
+        transition(to: .ballRolling)
+        publish(.strokeTaken(strokes: strokes))
+        publish(.trickShotUsed)
+        return true
+    }
+
+    /// Prüft nach jedem Ruhezustand, ob der Seismische Putt verfügbar wird.
+    private func updateTrickShotAvailability() {
+        guard let course, state == .aiming, !hasUsedTrickShot else {
+            setTrickShotAvailable(false)
+            return
+        }
+        let ball = course.ball.position
+        let hole = course.hole.position
+        let distance = simd_length(SIMD2<Float>(hole.x - ball.x, hole.z - ball.z))
+        let available = distance <= Self.trickShotRange
+        setTrickShotAvailable(available)
+        if available {
+            notice = "Seismischer Putt bereit!"
+            publish(.trickShotAvailable)
+        }
+    }
+
+    private func setTrickShotAvailable(_ available: Bool) {
+        isTrickShotAvailable = available
+        course?.hole.setHighlighted(available)
     }
 
     // MARK: - Ballüberwachung
@@ -103,6 +185,7 @@ final class GameManager {
             bringBallToPlayer(course) { [weak self] in
                 self?.transition(to: .aiming)
                 self?.publish(.ballStopped)
+                self?.updateTrickShotAvailability()
             }
 
         case .outOfBounds:
@@ -112,6 +195,7 @@ final class GameManager {
             publish(.outOfBounds)
             bringBallToPlayer(course) { [weak self] in
                 self?.transition(to: .aiming)
+                self?.updateTrickShotAvailability()
             }
 
         case .holed:
@@ -204,6 +288,8 @@ final class GameManager {
         attempt += 1
         strokes = 0
         notice = nil
+        isTrickShotAvailable = false
+        hasUsedTrickShot = false
         lastRestPosition = CourseBuilder.ballStartPosition
 
         let newCourse = CourseBuilder.makeCourse()
@@ -236,10 +322,12 @@ final class GameManager {
         repositionTask?.cancel()
         repositionTask = nil
         setMonitorActive(false)
+        setTrickShotAvailable(false)
         course?.root.removeFromParent()
         course = nil
         strokes = 0
         notice = nil
+        hasUsedTrickShot = false
         // Welt gleitet zurück in die Ausgangslage, damit der nächste Versuch gleich beginnt.
         if let world {
             world.move(to: Transform.identity, relativeTo: world.parent,

@@ -111,8 +111,8 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“, im Simulator geprüft) |
-| 8 | Labor-Welt | 🟡 umgesetzt, Test im Simulator offen (optional: Sprechblasen/Sounds) |
-| 9 | Seismischer Putt | ⚪ offen |
+| 8 | Labor-Welt | 🟢 erledigt (im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
+| 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
 | 10 | Testen und Präsentation | ⚪ offen |
 
 ### Phase 0 – Technische Entscheidungen absichern
@@ -286,7 +286,7 @@ Aufgaben:
     | `holed` (≤ Par) | Hüpfen/Jubeln |
     | `holed` (> Par) | Höfliches Nicken |
 
-- [ ] Labor-Welt im Simulator prüfen (Immersion per Digital Crown, Glaskasten/Raum, Kameras folgen dem Ball, Forscher-Reaktionen, Mitgleiten der Welt, Bildrate).
+- [x] Labor-Welt im Simulator prüfen (Immersion per Digital Crown, Glaskasten/Raum, Kameras folgen dem Ball, Forscher-Reaktionen, Mitgleiten der Welt, Bildrate). *(im Simulator geprüft; Bildrate auf dem Gerät folgt in Phase 10)*
 - [ ] **Optional:** Sprechblasen-Attachments mit kurzen Kommentaren („Faszinierend.“, „Notieren Sie das!“), leises Labor-Rauschen und Kamera-Klickgeräusche als `AudioFileResource`.
 
 **Ergebnis:** Der Spieler steht sichtbar in einem Glaskasten im Labor; Kameras verfolgen den Ball und Forscher reagieren erkennbar auf jedes Spielereignis.
@@ -303,13 +303,15 @@ Regeln:
 - Gelingt meist, aber nicht immer (Ball kann am Lochrand abprallen) – das macht ihn spannend statt zu einem Automatismus.
 
 Aufgaben:
-- [ ] **Erkennung (`TrickShotInteraction`):** Der Schlägerkopf trifft mit hoher Abwärtsgeschwindigkeit (z. B. > 1,5 m/s nach unten) auf die Spielfläche, innerhalb von ~40 cm um den Ball. Auf dem Gerät durch echte Schlagbewegung (Drag nach unten bzw. Hand-Tracking), im Simulator per schnellem Maus-Drag nach unten.
-- [ ] **Ballbewegung:** Impuls aus kleiner Aufwärtskomponente (Hüpfer) und horizontaler Komponente Richtung Loch. Die Stärke wird aus dem Abstand berechnet, sodass der Ball das Loch knapp erreicht; eine kleine zufällige Streuung entscheidet über Erfolg oder Lip-out. Die normale Einloch-Erkennung aus Phase 7 übernimmt den Rest.
-- [ ] **Visueller Effekt:**
-  - [ ] Ringwelle: flacher Torus/Disc, der vom Einschlagpunkt ausgehend wächst und ausblendet.
-  - [ ] Rasenstück („Rasenlupfer“): Ein separates Rasenstück um das Loch hebt sich animiert kurz an und kippt leicht zum Loch (rein visuell, die Kollision bleibt flach).
-  - [ ] Erd-/Grashalm-Partikel per `ParticleEmitterComponent`.
-  - [ ] Kurzes Kamerablitzen und Forscher-Reaktion (`trickShotUsed`).
+- [x] **Erkennung (`TrickShotInteraction`):** Der Schlägerkopf trifft mit hoher Abwärtsgeschwindigkeit (z. B. > 1,5 m/s nach unten) auf die Spielfläche, innerhalb von ~40 cm um den Ball. Auf dem Gerät durch echte Schlagbewegung (Drag nach unten bzw. Hand-Tracking), im Simulator per schnellem Maus-Drag nach unten. *(Gerät: Putter lässt sich per Hand bis 0,5 m anheben, Aufprall mit > 1,5 m/s abwärts im Umkreis von 40 cm um den Ball löst aus. Simulator: Doppelklick auf den Putter spielt eine automatische Aushol- und Schlagbewegung ab – die vertikale Maus steuert dort schon vor/zurück. Angehobene Köpfe treffen den Ball nicht.)*
+- [x] **Ballbewegung:** Impuls aus kleiner Aufwärtskomponente (Hüpfer) und horizontaler Komponente Richtung Loch. Die Stärke wird aus dem Abstand berechnet, sodass der Ball das Loch knapp erreicht; eine kleine zufällige Streuung entscheidet über Erfolg oder Lip-out. Die normale Einloch-Erkennung aus Phase 7 übernimmt den Rest. *(v₀ = Dämpfung × Abstand + 0,3 m/s Ankunft, Hüpfer 0,75 m/s aufwärts; Streuung ±9° und Stärke ×0,9–1,15)*
+- [x] **Visueller Effekt:**
+  - [x] Ringwelle: flacher Torus/Disc, der vom Einschlagpunkt ausgehend wächst und ausblendet. *(flache Scheibe, wächst auf 0,75 m Radius und blendet in 0,6 s aus)*
+  - [x] Rasenstück („Rasenlupfer“): Ein separates Rasenstück um das Loch hebt sich animiert kurz an und kippt leicht zum Loch (rein visuell, die Kollision bleibt flach). *(vier Rasenstreifen rund ums Loch heben sich um 1,5 cm und kippen 14° zum Loch)*
+  - [x] Erd-/Grashalm-Partikel per `ParticleEmitterComponent`.
+  - [x] Kurzes Kamerablitzen und Forscher-Reaktion (`trickShotUsed`).
+- [x] **Verfügbarkeit:** Nach jedem Ruhezustand prüft der `GameManager` Abstand (≤ 25 cm) und ob der Trick auf dieser Bahn schon benutzt wurde. Dann leuchtet der Lochrand orange und pulsiert, das Scoreboard zeigt „Seismischer Putt bereit!“ samt Anleitung, die Forscher beginnen gespannt zu notieren.
+- [x] Seismischen Putt im Simulator testen (Doppelklick, Effekte, Treffer/Lip-out, nur einmal pro Bahn, normale Schläge lösen nichts aus). *(im Simulator geprüft)*
 - [ ] **Variante für später:** „Rasen anheben“ als eigene Geste – der Spieler greift die Kante eines Rasenstücks und hebt es an; das Rasenstück wird als kinematischer Körper gekippt und der Ball rollt physikalisch ins Loch.
 
 **Ergebnis:** Liegt der Ball nah am Loch, kann der Spieler ihn durch einen Schlag auf den Boden spektakulär einlochen; Labor und Forscher reagieren darauf.

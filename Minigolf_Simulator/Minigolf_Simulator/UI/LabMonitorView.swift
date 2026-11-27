@@ -37,7 +37,7 @@ struct LabMonitorView: View {
                 Text(game.notice ?? " ")
                     .font(.system(size: 96, weight: .heavy, design: .rounded))
                     .foregroundStyle(noticeColor)
-                Text(game.state.statusText)
+                Text(game.statusText)
                     .font(.system(size: 44, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.75))
             }
@@ -83,9 +83,8 @@ struct LabMonitorView: View {
     }
 
     private var noticeColor: Color {
-        switch game.state {
-        case .holed: .green
-        default: .orange
-        }
+        if game.state == .holed { return .green }
+        if game.isTrickShotAvailable || game.notice == "Seismischer Putt!" { return .yellow }
+        return .orange
     }
 }

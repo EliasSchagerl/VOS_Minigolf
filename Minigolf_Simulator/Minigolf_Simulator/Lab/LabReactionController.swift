@@ -29,8 +29,12 @@ final class LabReactionController {
         case .strokeTaken:
             reactAll(.writing, spread: 0.4)
 
-        case .ballStopped, .trickShotAvailable:
+        case .ballStopped:
             break
+
+        case .trickShotAvailable:
+            // Gespannte Erwartung: Wird die Versuchsperson es wagen?
+            reactAll(.writing, spread: 0.5)
 
         case .outOfBounds:
             reactAll(.headShake, spread: 0.3)
