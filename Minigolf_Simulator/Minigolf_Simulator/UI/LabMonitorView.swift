@@ -64,9 +64,15 @@ struct LabMonitorView: View {
                 .tracking(6)
                 .foregroundStyle(accent)
             Spacer()
-            Text(game.attempt > 0 ? "VERSUCH #\(game.attempt)" : "KEIN VERSUCH")
-                .font(.system(size: 56, weight: .bold, design: .monospaced))
-                .monospacedDigit()
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(game.attempt > 0 ? "VERSUCH #\(game.attempt)" : "KEIN VERSUCH")
+                    .font(.system(size: 56, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                Text((game.state.hasCourse ? "BAHN \(game.layout.number) · " : "NÄCHSTE: BAHN \(game.layout.number) · ")
+                     + game.layout.name.uppercased())
+                    .font(.system(size: 36, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(accent)
+            }
         }
     }
 

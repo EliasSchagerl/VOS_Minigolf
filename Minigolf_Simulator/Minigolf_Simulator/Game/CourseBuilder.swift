@@ -6,6 +6,11 @@
 //  Alle Teile hängen unter einer gemeinsamen Gruppe, die als Ganzes hinzugefügt
 //  und beim Reset wieder entfernt wird.
 //
+//  Zwei Bahnen (`CourseLayout`), die sich pro Versuch abwechseln:
+//  - Bahn 1 „Gerade“: flache Bahn
+//  - Bahn 2 „Hügel“: in der Mitte ein Hügel über 80 % der Bahnbreite (`GolfHillEntity`)
+//  Ball, Loch und Putter stehen bei beiden an derselben Stelle.
+//
 //  Koordinaten relativ zu `setupRoot` (= Immersive-Space-Ursprung, Boden unter dem Spieler,
 //  Blickrichtung −Z):
 //
@@ -20,6 +25,34 @@
 
 import RealityKit
 
+/// Die verfügbaren Bahnen.
+enum CourseLayout: Int, CaseIterable, Sendable {
+    case straight = 1
+    case hill = 2
+
+    var number: Int { rawValue }
+
+    var name: String {
+        switch self {
+        case .straight: "Gerade"
+        case .hill: "Hügel"
+        }
+    }
+
+    var par: Int {
+        switch self {
+        case .straight: 3
+        case .hill: 3
+        }
+    }
+
+    /// Bahnen wechseln sich ab: Versuch 1 → Bahn 1, Versuch 2 → Bahn 2, Versuch 3 → Bahn 1 …
+    static func forAttempt(_ attempt: Int) -> CourseLayout {
+        let all = allCases
+        return all[(max(attempt, 1) - 1) % all.count]
+    }
+}
+
 @MainActor
 enum CourseBuilder {
 
@@ -33,6 +66,8 @@ enum CourseBuilder {
     static let holeXZ: SIMD2<Float> = [0, -2.8]
     /// Abstand zwischen Schlagfläche und Ball.
     static let clubGap: Float = 0.02
+    /// Mitte der Hügelbasis (X/Z) auf Bahn 2: in der Mitte der Bahn, zwischen Ball und Loch.
+    static var hillXZ: SIMD2<Float> { [surfaceCenter.x, surfaceCenter.z] }
 
     /// Name der Gruppe, um sie beim Reset wiederzufinden.
     static let groupName = "minigolfCourse"
@@ -67,7 +102,7 @@ enum CourseBuilder {
     }
 
     /// Erzeugt die komplette Bahn als eine Gruppe.
-    static func makeCourse() -> Course {
+    static func makeCourse(_ layout: CourseLayout) -> Course {
         let root = Entity()
         root.name = groupName
         // Die Physiksimulation liegt an der Labor-Welt (`LabWorld`), in die die Bahn gesetzt wird.
@@ -75,6 +110,14 @@ enum CourseBuilder {
         let surface = GolfSurfaceEntity()
         surface.position = surfaceCenter
         root.addChild(surface)
+
+        var hill: GolfHillEntity?
+        if layout == .hill {
+            let newHill = GolfHillEntity()
+            newHill.position = [hillXZ.x, turfTopY, hillXZ.y]
+            root.addChild(newHill)
+            hill = newHill
+        }
 
         let borders = GolfBorderEntity()
         borders.position = surfaceCenter
@@ -91,7 +134,8 @@ enum CourseBuilder {
         let club = GolfClubEntity()
         root.addChild(club)
 
-        let course = Course(root: root, surface: surface, borders: borders, hole: hole, ball: ball, club: club)
+        let course = Course(layout: layout, root: root, surface: surface, borders: borders,
+                            hill: hill, hole: hole, ball: ball, club: club)
         placeClubBehindBall(in: course)
         return course
     }
@@ -118,7 +162,7 @@ enum CourseBuilder {
         let bounds = clubBounds
         let x = min(max(ball.x - direction.x * distance, bounds.min.x), bounds.max.x)
         let z = min(max(ball.z - direction.y * distance, bounds.min.y), bounds.max.y)
-        course.club.position = [x, turfTopY, z]
+        course.club.position = [x, course.groundHeight(atX: x, z: z), z]
         course.club.orientation = simd_quatf(angle: yaw(facing: direction), axis: [0, 1, 0])
     }
 }
@@ -126,21 +170,36 @@ enum CourseBuilder {
 /// Eine erzeugte Bahn mit direkten Verweisen auf ihre Teile.
 @MainActor
 final class Course {
+    let layout: CourseLayout
     /// Gruppe, die als Ganzes hinzugefügt und entfernt wird. Bezugsraum für alle Positionen.
     let root: Entity
     let surface: GolfSurfaceEntity
     let borders: GolfBorderEntity
+    /// Nur auf Bahn 2 vorhanden.
+    let hill: GolfHillEntity?
     let hole: GolfHoleEntity
     let ball: GolfBallEntity
     let club: GolfClubEntity
 
-    init(root: Entity, surface: GolfSurfaceEntity, borders: GolfBorderEntity,
-         hole: GolfHoleEntity, ball: GolfBallEntity, club: GolfClubEntity) {
+    init(layout: CourseLayout, root: Entity, surface: GolfSurfaceEntity, borders: GolfBorderEntity,
+         hill: GolfHillEntity?, hole: GolfHoleEntity, ball: GolfBallEntity, club: GolfClubEntity) {
+        self.layout = layout
         self.root = root
         self.surface = surface
         self.borders = borders
+        self.hill = hill
         self.hole = hole
         self.ball = ball
         self.club = club
+    }
+
+    /// Höhe der Spieloberfläche (Rasen inkl. Hügel) an der Stelle (x, z) im Raum der Bahn.
+    /// Der Putter gleitet auf dieser Höhe, damit er nicht durch den Hügel fährt.
+    func groundHeight(atX x: Float, z: Float) -> Float {
+        var height = CourseBuilder.turfTopY
+        if let hill {
+            height += GolfHillEntity.height(atX: x - hill.position.x, z: z - hill.position.z)
+        }
+        return height
     }
 }

@@ -72,7 +72,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 - Automatische Erkennung von Boden, Wänden oder Möbeln
 - Automatische Anpassung der Strecke an den realen Raum
 - Modulare oder zufällig generierte Hindernisse
-- Mehrere Bahnen oder Level
+- Mehr als zwei Bahnen oder ein Levelsystem *(zwei Bahnen, die sich abwechseln, sind enthalten – siehe Phase 7)*
 - Bestenliste oder Mehrspielerfunktion
 - Animierte USDZ-Figuren für Forscher (zunächst Grundformen mit einfachen Code-Animationen)
 - Aufwendige Menüs und Einstellungen
@@ -110,7 +110,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
-| 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“, im Simulator geprüft) |
+| 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“ und zweiter Bahn „Hügel“, im Simulator geprüft) |
 | 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
 | 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
 | 10 | Testen und Präsentation | ⚪ offen |
@@ -252,6 +252,8 @@ Aufgaben:
 - [x] Einlochen, Lip-out, Aus und Monitor im Simulator testen. *(im Simulator geprüft)*
 - [x] **Spieler zum Ball ziehen:** Nach jedem Schlag (und nach „Aus“) gleitet die Bahn in 0,8 s so, dass der Ball an der Startposition vor dem Spieler liegt und das Loch geradeaus (−Z) zeigt; der Putter wird hinter den Ball gestellt, Schlagfläche Richtung Loch. Hebel, Monitor und Konfetti bleiben beim Spieler. *(visionOS kann den Spieler nicht bewegen – deshalb bewegt sich die Welt. Die Bahn hat dafür eine eigene `PhysicsSimulationComponent`, damit die Physik starr mitwandert.)*
 - [x] Zum-Ball-Ziehen im Simulator testen (Ball schräg/an die Bande spielen, Putter-Ausrichtung und Maussteuerung danach prüfen). *(im Simulator geprüft)*
+- [x] **Zweite Bahn „Hügel“, Bahnen wechseln sich ab:** Bahn 1 „Gerade“ (flach) und Bahn 2 „Hügel“ – in der Mitte der Bahn ein glatter, runder Hügel (kreisförmige Grundfläche mit 80 % der Bahnbreite als Durchmesser = 0,64 m, 6 cm hoch, Kosinus-Kuppe ohne Kante am Rand; links und rechts je 8 cm frei zum Umspielen). Versuch 1, 3, 5 … spielt Bahn 1, Versuch 2, 4, 6 … Bahn 2. Ball, Loch und Putter stehen auf beiden Bahnen gleich, Par 3. Das Scoreboard zeigt die aktuelle bzw. nächste Bahn, der Bestwert gilt pro Bahn. Der Putter gleitet über das Gelände (Hügel), statt hindurchzufahren. *(`GolfHillEntity`: eigenes Polar-Gitter-Mesh; Kollision als EINE durchgehende Dreiecksfläche (statisches Mesh, asynchron erzeugt, vor dem Einschalten der Ballphysik fertig). Eine erste Version aus 24 konvexen Scheiben ließ den Ball an den inneren Kanten abprallen.)*
+- [x] Hügel-Bahn im Simulator testen (Abwechseln, Ball über/um den Hügel, Putter auf dem Hügel, Ruhe am Hang). *(im Simulator geprüft)*
 
 **Ergebnis:** Ein Durchgang ist komplett spielbar: Schläge werden gezählt, Einlochen und Ausrollen werden zuverlässig erkannt, das Ergebnis erscheint auf dem Labor-Monitor.
 
@@ -372,6 +374,7 @@ Minigolf_Simulator/
     │   ├── GolfHoleEntity.swift         (neu – Öffnung + Ring)
     │   ├── GolfSurfaceEntity.swift      (neu – grüne Fläche mit Physik)
     │   ├── GolfBorderEntity.swift       (neu – Banden)
+    │   ├── GolfHillEntity.swift         (neu – runder Hügel für Bahn 2)
     │   ├── ConfettiEntity.swift         (neu – Konfetti-Burst, Auslöse-Test / Jubel-Effekt)
     │   └── Lab/
     │       ├── GlassBoxEntity.swift     (neu – Glaskasten mit Rahmen)
@@ -466,6 +469,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Deployment Target | visionOS 26.0 (bereits im Projekt gesetzt) |
 | Platzierung | Relativ zum Immersive-Space-Ursprung (Bodenhöhe unter dem Nutzer, Blick entlang −Z); Setup unter `setupRoot` |
 | Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Glaskasten, Labor und Wandbildschirm wandern mit; der Hebel bleibt spielerbezogen |
+| Bahnen | Zwei Bahnen (Gerade, Hügel mit runder Grundfläche) wechseln sich pro Versuch ab; gleiche Ball-/Lochposition, Bestwert pro Bahn |
 | Glaskasten | 2 m freie Fläche zwischen Bahn und Glas auf jeder Seite (≈ 4,9 m × 6,6 m × 3,1 m); muss größer bleiben als Ball-Abstand (0,9 m) + Körperfreiraum |
 | Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60° (Auslösung bei 45°), danach Rückführung |
 | Interaktionsart | Drag per Hand-Pinch auf dem Gerät, Maus-/Trackpad-Drag im Simulator; optional Hand-Tracking für den Putter |
@@ -511,7 +515,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 
 ### Erweiterung 5 – Spielkomfort und Präsentation
 - Soundeffekte und Musik ausbauen.
-- Weitere Bahnen als „Versuchsreihen“ mit Levelwechsel.
+- Weitere Bahnen als „Versuchsreihen“ mit Levelwechsel (zwei Bahnen gibt es bereits).
 - „Rasen anheben“ als zweite Trickschlag-Geste (siehe Phase 9, Variante).
 - Animierte USDZ-Forscher, Sprachausgabe der Forscher.
 - Gestaltung und visuelle Qualität verbessern.

@@ -38,7 +38,7 @@ final class TrickShotInteraction {
         let distance = simd_length(SIMD2<Float>(impact.x - ball.x, impact.z - ball.z))
         guard distance <= Self.slamRadius, trigger() else { return }
 
-        let ground = SIMD3<Float>(impact.x, CourseBuilder.turfTopY, impact.z)
+        let ground = SIMD3<Float>(impact.x, course.groundHeight(atX: impact.x, z: impact.z), impact.z)
         playShockwave(at: ground, in: course.root)
         playTurfLift(around: course.hole.position, in: course.root)
         playDebris(at: ground, in: course.root)

@@ -20,8 +20,6 @@ final class GameManager {
 
     /// Dauer der Einblend-Animation der Bahn.
     static let activationDuration: TimeInterval = 0.5
-    /// Par der Bahn.
-    static let par = 3
     /// Dauer, mit der die Bahn nach einem Schlag zum Spieler gleitet.
     static let repositionDuration: TimeInterval = 0.8
 
@@ -41,8 +39,13 @@ final class GameManager {
     private(set) var attempt = 0
     /// Schläge auf der aktuellen Bahn (inkl. Strafschläge).
     private(set) var strokes = 0
-    /// Bestes Ergebnis (wenigste Schläge bis zum Einlochen) seit App-Start.
-    private(set) var bestStrokes: Int?
+    /// Aktuelle Bahn – bzw. im Zustand `ready` die Bahn, die als Nächstes kommt.
+    /// Die Bahnen wechseln sich pro Versuch ab (`CourseLayout.forAttempt`).
+    private(set) var layout: CourseLayout = .forAttempt(1)
+    /// Bestes Ergebnis pro Bahn (wenigste Schläge bis zum Einlochen) seit App-Start.
+    private(set) var bestStrokesByLayout: [CourseLayout: Int] = [:]
+    /// Bestes Ergebnis der aktuellen Bahn.
+    var bestStrokes: Int? { bestStrokesByLayout[layout] }
     /// Kurzer Hinweis zum letzten Ereignis (z. B. „Aus! +1 Strafschlag“), `nil` = keiner.
     private(set) var notice: String?
     /// Seismischer Putt gerade möglich (Ball ruht nah am Loch, auf dieser Bahn noch nicht benutzt).
@@ -50,7 +53,7 @@ final class GameManager {
     /// Seismischer Putt auf dieser Bahn bereits benutzt (einmal pro Bahn).
     private(set) var hasUsedTrickShot = false
 
-    var par: Int { Self.par }
+    var par: Int { layout.par }
 
     /// Aktuell erzeugte Bahn, `nil` im Zustand `ready`.
     @ObservationIgnored private(set) var course: Course?
@@ -206,11 +209,11 @@ final class GameManager {
         case .holed:
             sinkBall(ball, into: course)
             if bestStrokes.map({ strokes < $0 }) ?? true {
-                bestStrokes = strokes
+                bestStrokesByLayout[layout] = strokes
             }
-            notice = Self.scoreName(strokes: strokes, par: Self.par)
+            notice = Self.scoreName(strokes: strokes, par: par)
             transition(to: .holed)
-            publish(.holed(strokes: strokes, par: Self.par))
+            publish(.holed(strokes: strokes, par: par))
         }
     }
 
@@ -292,13 +295,14 @@ final class GameManager {
         guard let world else { return }
         transition(to: .activating)
         attempt += 1
+        layout = .forAttempt(attempt)
         strokes = 0
         notice = nil
         isTrickShotAvailable = false
         hasUsedTrickShot = false
         lastRestPosition = CourseBuilder.ballStartPosition
 
-        let newCourse = CourseBuilder.makeCourse()
+        let newCourse = CourseBuilder.makeCourse(layout)
         newCourse.ball.components.set(BallMonitorComponent(
             holeCenter: newCourse.hole.position,
             turfTopY: CourseBuilder.turfTopY,
@@ -340,6 +344,8 @@ final class GameManager {
                        duration: Self.repositionDuration, timingFunction: .easeInOut)
             markWorldMoving()
         }
+        // Nächster Versuch spielt auf der anderen Bahn.
+        layout = .forAttempt(attempt + 1)
         transition(to: .ready)
         publish(.reset)
     }

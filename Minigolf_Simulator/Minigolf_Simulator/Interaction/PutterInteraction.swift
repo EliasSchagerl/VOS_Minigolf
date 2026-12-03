@@ -104,7 +104,7 @@ final class PutterInteraction {
         let ground = club.transform
 
         var lifted = ground
-        lifted.translation.y = CourseBuilder.turfTopY + Self.autoSlamLift
+        lifted.translation.y += Self.autoSlamLift
         club.move(to: lifted, relativeTo: club.parent, duration: 0.22, timingFunction: .easeOut)
 
         Task { [weak self, weak club] in
@@ -140,31 +140,33 @@ final class PutterInteraction {
         let lift: Float = 0
         #else
         // Gerät: Hand heben hebt den Schläger (für den Seismischen Putt).
-        let lift = min(max(start.club.y - CourseBuilder.turfTopY + playerDelta.y, 0), Self.maxLift)
+        // Die Höhe zählt über dem Gelände an der Startposition (Rasen oder Hügel).
+        let startLift = start.club.y - course.groundHeight(atX: start.club.x, z: start.club.z)
+        let lift = min(max(startLift + playerDelta.y, 0), Self.maxLift)
         #endif
         playerDelta.y = 0
         let delta = course.root.convert(direction: playerDelta, from: playerSpace)
 
+        // Der Kopf gleitet über das Gelände (Rasen inkl. Hügel), plus Anhebung.
         let bounds = CourseBuilder.clubBounds
-        let target = SIMD3<Float>(
-            min(max(start.club.x + delta.x, bounds.min.x), bounds.max.x),
-            CourseBuilder.turfTopY + lift,
-            min(max(start.club.z + delta.z, bounds.min.y), bounds.max.y)
-        )
+        let x = min(max(start.club.x + delta.x, bounds.min.x), bounds.max.x)
+        let z = min(max(start.club.z + delta.z, bounds.min.y), bounds.max.y)
+        let target = SIMD3<Float>(x, course.groundHeight(atX: x, z: z) + lift, z)
 
         let previous = club.position
+        let previousLift = previous.y - course.groundHeight(atX: previous.x, z: previous.z)
         club.position = target
-        updateVelocity(from: previous, to: target, now: now)
-        checkSlam(from: previous, to: target)
+        updateVelocity(from: previous, to: target, liftChange: lift - previousLift, now: now)
+        checkSlam(previousLift: previousLift, lift: lift, impact: target)
         checkHit(from: previous, to: target, now: now, course: course)
     }
 
-    /// Kopf schlägt von oben schnell auf den Rasen → Seismischer Putt (falls verfügbar).
-    private func checkSlam(from previous: SIMD3<Float>, to current: SIMD3<Float>) {
-        let ground = CourseBuilder.turfTopY
-        guard previous.y > ground + 0.005, current.y <= ground + 0.0005,
+    /// Kopf schlägt von oben schnell auf den Boden → Seismischer Putt (falls verfügbar).
+    /// Gemessen wird die Höhe über dem Gelände, damit Bergab-Gleiten am Hügel nicht auslöst.
+    private func checkSlam(previousLift: Float, lift: Float, impact: SIMD3<Float>) {
+        guard previousLift > 0.005, lift <= 0.0005,
               verticalSpeed <= -Self.minSlamSpeed, canSlam() else { return }
-        onSlam(current)
+        onSlam(impact)
     }
 
     private func dragEnded(_ value: EntityTargetValue<DragGesture.Value>) {
@@ -173,21 +175,25 @@ final class PutterInteraction {
         headVelocity = .zero
         headSpeed = 0
         verticalSpeed = 0
-        // Angehoben losgelassen: Schläger zurück auf den Rasen.
-        if !isAutoSlamming, course.club.position.y > CourseBuilder.turfTopY {
+        // Angehoben losgelassen: Schläger zurück auf den Boden.
+        let club = course.club.position
+        let ground = course.groundHeight(atX: club.x, z: club.z)
+        if !isAutoSlamming, club.y > ground {
             var grounded = course.club.transform
-            grounded.translation.y = CourseBuilder.turfTopY
+            grounded.translation.y = ground
             course.club.move(to: grounded, relativeTo: course.club.parent, duration: 0.15, timingFunction: .easeIn)
         }
     }
 
     // MARK: - Geschwindigkeit
 
-    private func updateVelocity(from previous: SIMD3<Float>, to current: SIMD3<Float>, now: TimeInterval) {
+    private func updateVelocity(from previous: SIMD3<Float>, to current: SIMD3<Float>,
+                                liftChange: Float, now: TimeInterval) {
         let dt = max(now - lastUpdateTime, 1.0 / 240.0)
         lastUpdateTime = now
         var instant = (current - previous) / Float(dt)
-        verticalSpeed = instant.y
+        // Vertikal zählt nur die Änderung der Anhebung (nicht das Gelände unter dem Kopf).
+        verticalSpeed = liftChange / Float(dt)
         instant.y = 0
         let smoothing = BallPhysicsConfig.headVelocitySmoothing
         headVelocity = headVelocity * smoothing + instant * (1 - smoothing)
@@ -201,7 +207,7 @@ final class PutterInteraction {
         guard headSpeed >= BallPhysicsConfig.minHeadSpeed else { return }
 
         // Angehobener Kopf (über dem Ball) trifft nicht.
-        let ballTop = CourseBuilder.turfTopY + 2 * GolfBallEntity.radius
+        let ballTop = course.ball.position.y + GolfBallEntity.radius
         if min(p0.y, p1.y) > ballTop { return }
 
         let ball = SIMD2<Float>(course.ball.position.x, course.ball.position.z)
