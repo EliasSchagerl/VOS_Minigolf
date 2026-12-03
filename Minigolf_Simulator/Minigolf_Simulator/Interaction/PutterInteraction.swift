@@ -57,6 +57,12 @@ final class PutterInteraction {
     @ObservationIgnored private var verticalSpeed: Float = 0
     /// Läuft gerade die automatische Schlagbewegung?
     @ObservationIgnored private var isAutoSlamming = false
+    /// Hand-Modus: Der Putter folgt der rechten Hand (`HandPutterController`), Drag ist aus.
+    private(set) var isHandModeActive = false
+
+    /// Größter Sprung des Kopfs pro Update, der noch als Bewegung zählt (m).
+    /// Größere Sprünge (Hand wieder erkannt, Putter neu platziert) gelten als Versetzen – kein Schlag.
+    static let maxStepDistance: Float = 0.15
 
     // MARK: - Einrichtung
 
@@ -118,8 +124,35 @@ final class PutterInteraction {
         }
     }
 
+    // MARK: - Hand-Modus
+
+    /// Schaltet den Hand-Modus um. Beim Ausschalten fällt der Putter auf den Boden und der
+    /// Schaft kehrt in die Standardneigung zurück.
+    func setHandModeActive(_ active: Bool) {
+        guard active != isHandModeActive else { return }
+        isHandModeActive = active
+        dragStart = nil
+        headVelocity = .zero
+        headSpeed = 0
+        verticalSpeed = 0
+        lastUpdateTime = ProcessInfo.processInfo.systemUptime
+        guard !active, let course else { return }
+        course.club.resetShaft()
+        let club = course.club.position
+        course.club.position.y = course.groundHeight(atX: club.x, z: club.z)
+    }
+
+    /// Hand-Modus: Kopf auf `target` setzen und Schlagfläche nach `yaw` drehen (Raum der Bahn);
+    /// `shaftTarget` ist der Griffpunkt, auf den der Schaft zeigt.
+    func applyHandPose(head target: SIMD3<Float>, yaw: Float, shaftTarget: SIMD3<Float>) {
+        guard isHandModeActive, let course, !isAutoSlamming else { return }
+        course.club.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0])
+        moveHead(to: target, course: course, now: ProcessInfo.processInfo.systemUptime)
+        course.club.pointShaft(atCourseSpacePoint: shaftTarget)
+    }
+
     private func dragChanged(_ value: EntityTargetValue<DragGesture.Value>) {
-        guard let course, course.club.contains(value.entity), !isAutoSlamming else { return }
+        guard let course, course.club.contains(value.entity), !isAutoSlamming, !isHandModeActive else { return }
         let club = course.club
         // Zeiger im Raum des Spielers messen (die Welt mit der Bahn kann verschoben und gedreht sein).
         let playerSpace = self.playerSpace ?? course.root
@@ -152,10 +185,27 @@ final class PutterInteraction {
         let x = min(max(start.club.x + delta.x, bounds.min.x), bounds.max.x)
         let z = min(max(start.club.z + delta.z, bounds.min.y), bounds.max.y)
         let target = SIMD3<Float>(x, course.groundHeight(atX: x, z: z) + lift, z)
+        moveHead(to: target, course: course, now: now)
+    }
 
+    /// Gemeinsam für Drag und Hand: Kopf versetzen, Geschwindigkeit messen,
+    /// Bodenschlag (Seismischer Putt) und Treffer am Ball auswerten.
+    private func moveHead(to target: SIMD3<Float>, course: Course, now: TimeInterval) {
+        let club = course.club
         let previous = club.position
-        let previousLift = previous.y - course.groundHeight(atX: previous.x, z: previous.z)
         club.position = target
+
+        // Großer Sprung: nur versetzen, nichts auswerten.
+        if simd_length(target - previous) > Self.maxStepDistance {
+            headVelocity = .zero
+            headSpeed = 0
+            verticalSpeed = 0
+            lastUpdateTime = now
+            return
+        }
+
+        let previousLift = previous.y - course.groundHeight(atX: previous.x, z: previous.z)
+        let lift = target.y - course.groundHeight(atX: target.x, z: target.z)
         updateVelocity(from: previous, to: target, liftChange: lift - previousLift, now: now)
         checkSlam(previousLift: previousLift, lift: lift, impact: target)
         checkHit(from: previous, to: target, now: now, course: course)

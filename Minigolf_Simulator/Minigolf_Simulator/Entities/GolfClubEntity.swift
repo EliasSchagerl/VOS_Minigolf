@@ -22,8 +22,13 @@ final class GolfClubEntity: Entity {
     /// Neigung des Schafts zum Spieler hin.
     static let shaftTilt: Float = 18 * .pi / 180
 
+    /// Abstand vom Schaftansatz bis zum Griffpunkt der Hand (Mitte des Griffs).
+    static let gripDistance: Float = shaftLength - 0.1
+
     /// Schlägerkopf – Bezugspunkt für Schlag und Seismischen Putt.
     let head: ModelEntity
+    /// Gelenk auf der Kopfoberseite, an dem Schaft und Griff hängen (dreht den Schaft).
+    private let hosel = Entity()
 
     required init() {
         head = ModelEntity(
@@ -38,7 +43,6 @@ final class GolfClubEntity: Entity {
         addChild(head)
 
         // Schaft und Griff hängen an einem gekippten Gelenk auf der Kopfoberseite.
-        let hosel = Entity()
         hosel.name = "clubHosel"
         hosel.position = [0, Self.headSize.y, 0]
         hosel.orientation = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])
@@ -83,6 +87,20 @@ final class GolfClubEntity: Entity {
         ))
         components.set(InputTargetComponent())
         components.set(HoverEffectComponent())
+    }
+
+    // MARK: - Schaft
+
+    /// Richtet den Schaft auf einen Punkt aus (Raum des Parents, z. B. der Griffpunkt der Hand).
+    func pointShaft(atCourseSpacePoint point: SIMD3<Float>) {
+        let local = convert(position: point, from: parent) - hosel.position
+        guard simd_length(local) > 0.01 else { return }
+        hosel.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(local))
+    }
+
+    /// Setzt den Schaft auf die Standardneigung zurück (zum Spieler hin).
+    func resetShaft() {
+        hosel.orientation = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])
     }
 
     /// `true`, wenn `entity` dieser Schläger oder ein Teil davon ist.

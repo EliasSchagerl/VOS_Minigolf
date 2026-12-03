@@ -32,8 +32,10 @@ struct LabMinigolf: View {
     @State private var trickShot = TrickShotInteraction()
     @State private var confetti = ConfettiEntity()
     @State private var reactions: LabReactionController?
+    @State private var arTracking = ARTracking()
     @State private var playerBoundary = PlayerBoundary()
-    @State private var boundarySubscription: EventSubscription?
+    @State private var handPutter = HandPutterController()
+    @State private var trackingSubscription: EventSubscription?
 
     init() {
         BallMonitorComponent.registerComponent()
@@ -106,9 +108,14 @@ struct LabMinigolf: View {
             }
 
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
-            boundarySubscription = content.subscribe(to: SceneEvents.Update.self) { [game, labWorld, playerBoundary] _ in
-                playerBoundary.update(playerSpace: setupRoot, world: labWorld.root,
+            // Hand-Modus (nur Gerät): Der Putter hängt an der rechten Hand.
+            trackingSubscription = content.subscribe(to: SceneEvents.Update.self) {
+                [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction] _ in
+                let head = arTracking.headPosition()
+                playerBoundary.update(head: head, playerSpace: setupRoot, world: labWorld.root,
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
+                handPutter.update(grip: arTracking.rightHandGrip(), head: head, playerSpace: setupRoot,
+                                  course: game.course, putter: putterInteraction)
             }
 
             let reactionController = LabReactionController(world: labWorld)
@@ -140,10 +147,10 @@ struct LabMinigolf: View {
             }
         }
         .task {
-            await playerBoundary.start()
+            await arTracking.start()
         }
         .onDisappear {
-            playerBoundary.stop()
+            arTracking.stop()
         }
         .gesture(leverInteraction.gesture)
         .simultaneousGesture(putterInteraction.gesture)

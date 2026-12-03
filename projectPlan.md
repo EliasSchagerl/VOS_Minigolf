@@ -109,7 +109,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 3 | Hebel greifen und bewegen | 🟢 erledigt (im Simulator geprüft) |
 | 4 | Minigolf-Objekte | 🟢 erledigt (im Simulator geprüft) |
 | 5 | Zustände und Ablauf | 🟢 erledigt (im Simulator geprüft) |
-| 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft; optionaler Hand-Modus offen) |
+| 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft); Hand-Modus umgesetzt, Gerätetest offen |
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“ und zweiter Bahn „Hügel“, im Simulator geprüft) |
 | 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
 | 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
@@ -231,7 +231,8 @@ Aufgaben:
   - [x] Kurze Sperrzeit (~0,3 s) gegen Doppeltreffer.
   - [x] Schläge nur im Zustand `aiming` zulassen; danach Zustand `ballRolling`.
   - [x] Vorgezogen aus Phase 7 (vereinfacht): Ruhe-Erkennung (zurück zu `aiming`), Schlagzähler und Zurücksetzen mit Strafschlag, falls der Ball von der Bahn fällt.
-- [ ] **Optional (nur Gerät):** Putter direkt an die rechte Hand koppeln (ARKit `HandTrackingProvider`, `NSHandsTrackingUsageDescription`). Der Drag-Modus bleibt als Standard und für den Simulator erhalten.
+- [x] **Hand-Modus (nur Gerät):** Putter direkt an die rechte Hand koppeln (ARKit `HandTrackingProvider`, `NSHandsTrackingUsageDescription`). Der Drag-Modus bleibt für den Simulator und als Rückfall erhalten. *(`HandPutterController` + gemeinsames `ARTracking` für Kopf und Hände: Griffende in der Handfläche, feste Schaftlänge – hängt die Hand hoch genug, schwebt der Kopf senkrecht darunter (Anheben/Seismischer Putt), sonst liegt er auf dem Boden (Rasen/Hügel) und rückt nach vorn, der Schaft neigt sich zur Hand. Schlagfläche zeigt vom Körper zur Hand. Kein Pinch nötig, keine Begrenzung durch die Banden. Wird die Hand > 0,4 s nicht erkannt, übernimmt der Drag-Modus. Sprünge > 15 cm pro Update gelten als Versetzen, nicht als Schlag.)*
+- [ ] Hand-Modus auf dem Gerät testen (Berechtigungsabfrage, Putten, Anheben und Seismischer Putt, Hand verlieren/wiederfinden).
 - [x] Schlagen, Ausrollen und Abprallen im Simulator testen; Physik-Werte bei Bedarf in `BallPhysicsConfig` anpassen. *(im Simulator geprüft, Startwerte passen)*
 
 **Ergebnis:** Der Ball lässt sich auf Gerät und Simulator schlagen, rollt aus, prallt an Banden ab und verlässt die Bahn nicht durch Tunneling.
@@ -385,7 +386,9 @@ Minigolf_Simulator/
     ├── Interaction/
     │   ├── LeverInteraction.swift       (neu – Drag, Winkel, Auslösung, Reset)
     │   ├── PutterInteraction.swift      (neu – Putter-Drag, Kopfgeschwindigkeit, Schlagimpuls)
-    │   ├── PlayerBoundary.swift         (neu – Kopf-Tracking, Spieler kann nicht durchs Glas laufen)
+    │   ├── ARTracking.swift             (neu – gemeinsames ARKit-Tracking: Kopf und Hände)
+    │   ├── HandPutterController.swift   (neu – Hand-Modus: Putter hängt an der rechten Hand)
+    │   ├── PlayerBoundary.swift         (neu – Spieler kann nicht durchs Glas laufen)
     │   └── TrickShotInteraction.swift   (neu – Seismischer Putt: Erkennung + Effekt)
     │
     ├── Systems/
@@ -472,7 +475,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Bahnen | Zwei Bahnen (Gerade, Hügel mit runder Grundfläche) wechseln sich pro Versuch ab; gleiche Ball-/Lochposition, Bestwert pro Bahn |
 | Glaskasten | 2 m freie Fläche zwischen Bahn und Glas auf jeder Seite (≈ 4,9 m × 6,6 m × 3,1 m); muss größer bleiben als Ball-Abstand (0,9 m) + Körperfreiraum |
 | Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60° (Auslösung bei 45°), danach Rückführung |
-| Interaktionsart | Drag per Hand-Pinch auf dem Gerät, Maus-/Trackpad-Drag im Simulator; optional Hand-Tracking für den Putter |
+| Interaktionsart | Hebel: Drag per Hand-Pinch bzw. Maus. Putter: auf dem Gerät Hand-Modus (hängt an der rechten Hand), im Simulator bzw. ohne erkannte Hand Drag |
 | Gestenzuordnung | Jede Drag-Geste per `.targetedToEntity(_:)` auf ihr Objekt (Hebelgriff, Putter) beschränkt |
 | Auslösung | Winkel ≥ 45°, `hasTriggered` pro Zyklus |
 | Reset | Zweiter Hebelzug setzt Setup, Winkel und Zustand zurück – kein extra Button |
