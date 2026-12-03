@@ -52,6 +52,8 @@ final class GameManager {
     private(set) var isTrickShotAvailable = false
     /// Seismischer Putt auf dieser Bahn bereits benutzt (einmal pro Bahn).
     private(set) var hasUsedTrickShot = false
+    /// Auf dieser Bahn erledigte Gegner („Versuchsobjekte neutralisiert“).
+    private(set) var creaturesDefeated = 0
 
     var par: Int { layout.par }
 
@@ -126,6 +128,45 @@ final class GameManager {
         setMonitorActive(true)
         transition(to: .ballRolling)
         publish(.strokeTaken(strokes: strokes))
+    }
+
+    // MARK: - Gegner
+
+    /// Gegner sind nur während des Spiels unterwegs (nicht beim Aufbau, nach dem Einlochen oder davor).
+    var allowsCreatures: Bool { state == .aiming || state == .ballRolling }
+
+    /// Ein Schleim-Blob schubst den Ball. Zählt nicht als Schlag.
+    /// - Parameter velocity: zusätzliche Ballgeschwindigkeit (Raum der Bahn).
+    func nudgeBall(velocity: SIMD3<Float>) {
+        // Nicht während die Welt zum Ball gleitet – sonst würde der Ball rollen, obwohl
+        // der Zustand danach auf `aiming` wechselt.
+        guard allowsCreatures, !isWorldMoving, let course else { return }
+        if state == .aiming {
+            course.ball.launch(velocity: velocity)
+            setTrickShotAvailable(false)
+            setMonitorActive(true)
+            transition(to: .ballRolling)
+        } else {
+            course.ball.launch(velocity: course.ball.velocity + velocity)
+        }
+        publish(.ballNudged)
+    }
+
+    /// Eine Fräsdrohne hat den Spieler getroffen: Strafschlag.
+    func playerHitByCreature() {
+        guard allowsCreatures else { return }
+        strokes += 1
+        notice = "Getroffen! +1 Strafschlag"
+        publish(.playerHit)
+    }
+
+    func creatureSpawned(_ kind: CreatureKind) {
+        publish(.creatureSpawned(kind))
+    }
+
+    func creatureDefeated(_ kind: CreatureKind) {
+        creaturesDefeated += 1
+        publish(.creatureDefeated(kind))
     }
 
     /// Seismischer Putt: Der Ball hüpft Richtung Loch. Zählt als Schlag, einmal pro Bahn.
@@ -300,6 +341,7 @@ final class GameManager {
         notice = nil
         isTrickShotAvailable = false
         hasUsedTrickShot = false
+        creaturesDefeated = 0
         lastRestPosition = CourseBuilder.ballStartPosition
 
         let newCourse = CourseBuilder.makeCourse(layout)

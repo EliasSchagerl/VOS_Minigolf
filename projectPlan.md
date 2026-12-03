@@ -97,7 +97,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 ## 4. Schritt-für-Schritt-Implementierungsplan
 
-> Phasen 0–5 bilden Stufe A (MVP). Phasen 6–9 bilden Stufe B. Phase 10 testet beides.
+> Phasen 0–5 bilden Stufe A (MVP). Phasen 6–9a bilden Stufe B. Phase 10 testet beides.
 
 **Legende:** `[x]` erledigt · `[ ]` offen. Erledigte Punkte werden direkt in den Phasen abgehakt.
 
@@ -113,6 +113,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“ und zweiter Bahn „Hügel“, im Simulator geprüft) |
 | 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
 | 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
+| 9a | Ausgebrochene Versuchsobjekte (Gegner) | 🟢 erledigt (im Simulator geprüft) |
 | 10 | Testen und Präsentation | ⚪ offen |
 
 ### Phase 0 – Technische Entscheidungen absichern
@@ -321,6 +322,28 @@ Aufgaben:
 
 **Ergebnis:** Liegt der Ball nah am Loch, kann der Spieler ihn durch einen Schlag auf den Boden spektakulär einlochen; Labor und Forscher reagieren darauf.
 
+### Phase 9a – Ausgebrochene Versuchsobjekte (Gegner)
+
+**Ziel:** Während des Spiels tauchen Gegner auf, die man mit dem Schläger erledigen muss.
+
+Regeln:
+- **Schleim-Blobs** (auf allen Bahnen): kriechen über die Bahn zum Ball und schubsen ihn weg – zählt nicht als Schlag.
+- **Fräsdrohnen** (nur auf Bahn 2, hin und wieder): fliegen auf den Spieler zu. Erreicht eine den Spieler → **+1 Strafschlag**.
+- Wer vom Schläger getroffen wird, zerplatzt. Blobs: Treffer mit dem Putterkopf. Drohnen: Treffer mit irgendeinem Teil des Schlägers (Kopf oder Schaft), da sie auf Brusthöhe fliegen.
+- Gegner gibt es nur während des Spiels; sie pausieren, während die Welt zum Ball gleitet, und verschwinden beim Einlochen und beim Reset.
+- Hinweis: Als Gegner war zuerst ein Manhack aus Half-Life 2 gewünscht. Figuren aus bestehenden Spielen werden nicht nachgebaut – die Fräsdrohne ist ein eigener Entwurf mit derselben Rolle.
+
+Aufgaben:
+- [x] `SlimeBlobEntity`: halbtransparenter, grüner, abgeflachter Tropfen mit Augen, wabbelt beim Kriechen.
+- [x] `SawDroneEntity`: eigener Entwurf – dunkler Metallkörper mit gelbem Warnring, rot glühendem Auge, Antenne, Düsen und rotierendem Ring aus drei Fräsklingen.
+- [x] `CreatureManager`: Auftauchen (Blobs nach 5 s, dann alle 7–11 s, max. 2; Drohnen nach 8 s, dann alle 12–18 s, max. 1), Bewegung (Blob 0,22 m/s zum Ball, Drohne 0,55 m/s schlingernd zur Brust des Spielers), Schubsen (0,5–0,8 m/s, 1,2 s Pause), Treffer und Zerplatzen mit Partikeln.
+- [x] `GameManager`: `nudgeBall` (kein Schlag, nicht während die Welt gleitet), `playerHitByCreature` (Strafschlag, Hinweis „Getroffen! +1 Strafschlag“), Zähler erledigter Gegner pro Bahn; neue Ereignisse `creatureSpawned`, `creatureDefeated`, `ballNudged`, `playerHit`.
+- [x] Labor-Reaktionen: Blob taucht auf → Notieren; Drohne taucht auf → Erschrecken + Kamerablitze; Gegner erledigt → Jubeln + Blitze; Ball geschubst → Kopfschütteln; Spieler getroffen → Kopfschütteln, einer klopft ans Glas.
+- [x] Scoreboard: vierte Anzeige „Neutralisiert“.
+- [x] Gegner im Simulator testen (Blobs schubsen, Blobs mit dem Putter erledigen, Drohnen auf Bahn 2, Strafschlag, Drohne mit dem Schläger erledigen) und Schwierigkeit abstimmen. *(im Simulator geprüft, Startwerte passen)*
+
+**Ergebnis:** Auf beiden Bahnen muss der Spieler den Ball vor Schleim-Blobs schützen; auf Bahn 2 kommen zusätzlich Fräsdrohnen, die abgewehrt werden müssen.
+
 ### Phase 10 – Testen und Präsentation vorbereiten
 
 **Ziel:** Die Anwendung funktioniert zuverlässig und kann in einer kurzen Demonstration gezeigt werden.
@@ -363,6 +386,7 @@ Minigolf_Simulator/
     │
     ├── Game/
     │   ├── CourseBuilder.swift          (neu – feste Anordnung der Bahn, Erzeugen als Gruppe)
+    │   ├── CreatureManager.swift        (neu – Gegner: Auftauchen, Bewegung, Treffer)
     │   ├── GameManager.swift            (neu – Ablauf, Setup, Reset, Zählung)
     │   ├── GameState.swift              (neu – ready / activating / aiming / ballRolling / holed)
     │   ├── GameEvent.swift              (neu – Ereignisse für Labor & UI)
@@ -376,6 +400,9 @@ Minigolf_Simulator/
     │   ├── GolfSurfaceEntity.swift      (neu – grüne Fläche mit Physik)
     │   ├── GolfBorderEntity.swift       (neu – Banden)
     │   ├── GolfHillEntity.swift         (neu – runder Hügel für Bahn 2)
+    │   ├── Creatures/
+    │   │   ├── SlimeBlobEntity.swift    (neu – Schleim-Blob, schubst den Ball)
+    │   │   └── SawDroneEntity.swift     (neu – Fräsdrohne, greift den Spieler an)
     │   ├── ConfettiEntity.swift         (neu – Konfetti-Burst, Auslöse-Test / Jubel-Effekt)
     │   └── Lab/
     │       ├── GlassBoxEntity.swift     (neu – Glaskasten mit Rahmen)

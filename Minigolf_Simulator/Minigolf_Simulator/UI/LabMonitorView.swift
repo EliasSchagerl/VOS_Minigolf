@@ -29,6 +29,7 @@ struct LabMonitorView: View {
                 metric("Schläge", value: game.state.hasCourse ? "\(game.strokes)" : "–")
                 metric("Par", value: "\(game.par)")
                 metric("Bestwert", value: game.bestStrokes.map(String.init) ?? "–")
+                metric("Neutralisiert", value: game.state.hasCourse ? "\(game.creaturesDefeated)" : "–")
             }
 
             Spacer(minLength: 0)

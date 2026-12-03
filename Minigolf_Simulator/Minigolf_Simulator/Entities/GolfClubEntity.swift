@@ -98,6 +98,16 @@ final class GolfClubEntity: Entity {
         hosel.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(local))
     }
 
+    /// Oberes Ende des Schafts (Griffende) im Raum von `reference`.
+    func gripEnd(relativeTo reference: Entity?) -> SIMD3<Float> {
+        hosel.convert(position: [0, Self.shaftLength, 0], to: reference)
+    }
+
+    /// Mitte des Schlägerkopfs im Raum von `reference`.
+    func headCenter(relativeTo reference: Entity?) -> SIMD3<Float> {
+        head.position(relativeTo: reference)
+    }
+
     /// Setzt den Schaft auf die Standardneigung zurück (zum Spieler hin).
     func resetShaft() {
         hosel.orientation = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])

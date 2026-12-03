@@ -25,4 +25,22 @@ enum GameEvent: Equatable, Sendable {
     case holed(strokes: Int, par: Int)
     /// Hebel erneut gezogen, Bahn wurde entfernt.
     case reset
+
+    // MARK: Versuchsobjekte (Gegner)
+    /// Ein Gegner ist aufgetaucht.
+    case creatureSpawned(CreatureKind)
+    /// Ein Gegner wurde mit dem Schläger erledigt.
+    case creatureDefeated(CreatureKind)
+    /// Ein Schleim-Blob hat den Ball geschubst (kein Schlag).
+    case ballNudged
+    /// Eine Fräsdrohne hat den Spieler getroffen (Strafschlag).
+    case playerHit
+}
+
+/// Arten von Gegnern („ausgebrochene Versuchsobjekte“).
+enum CreatureKind: Equatable, Sendable {
+    /// Kriecht über die Bahn und schubst den Ball – auf allen Bahnen.
+    case slimeBlob
+    /// Fliegt auf den Spieler zu; Treffer = Strafschlag – nur auf Bahn 2.
+    case sawDrone
 }

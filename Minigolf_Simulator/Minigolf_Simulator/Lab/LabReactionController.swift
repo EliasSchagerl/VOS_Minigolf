@@ -57,6 +57,27 @@ final class LabReactionController {
 
         case .reset:
             setApproaching(false)
+
+        case .creatureSpawned(.slimeBlob):
+            reactAll(.writing, spread: 0.6)
+
+        case .creatureSpawned(.sawDrone):
+            // Alarm: eine Fräsdrohne ist los.
+            reactAll(.startled, spread: 0.2)
+            flashCameras(count: 4)
+
+        case .creatureDefeated:
+            reactAll(.cheering, spread: 0.3)
+            flashCameras(count: 3)
+
+        case .ballNudged:
+            reactAll(.headShake, spread: 0.4)
+
+        case .playerHit:
+            reactAll(.headShake, spread: 0.2)
+            if let knocker = researchers.randomElement() {
+                react(knocker, .knock, delay: 0.1)
+            }
         }
     }
 

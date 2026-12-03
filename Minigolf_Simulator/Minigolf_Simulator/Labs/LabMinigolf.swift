@@ -35,6 +35,7 @@ struct LabMinigolf: View {
     @State private var arTracking = ARTracking()
     @State private var playerBoundary = PlayerBoundary()
     @State private var handPutter = HandPutterController()
+    @State private var creatures = CreatureManager()
     @State private var trackingSubscription: EventSubscription?
 
     init() {
@@ -110,28 +111,33 @@ struct LabMinigolf: View {
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
             // Hand-Modus (nur Gerät): Der Putter hängt an der rechten Hand.
             trackingSubscription = content.subscribe(to: SceneEvents.Update.self) {
-                [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction] _ in
+                [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction, creatures] event in
                 let head = arTracking.headPosition()
                 playerBoundary.update(head: head, playerSpace: setupRoot, world: labWorld.root,
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
                 handPutter.update(grip: arTracking.rightHandGrip(), head: head, playerSpace: setupRoot,
                                   course: game.course, putter: putterInteraction)
+                // Ausgebrochene Versuchsobjekte: Schleim-Blobs und (Bahn 2) Fräsdrohnen.
+                creatures.update(deltaTime: event.deltaTime, game: game, playerSpace: setupRoot, playerHead: head)
             }
 
             let reactionController = LabReactionController(world: labWorld)
             reactions = reactionController
-            game.subscribe { [game, confetti, putterInteraction, trickShot] event in
+            game.subscribe { [game, confetti, putterInteraction, trickShot, creatures] event in
                 reactionController.handle(event)
                 switch event {
                 case .experimentStarted:
                     confetti.burst()
                     putterInteraction.attach(game.course, playerSpace: setupRoot)
                     trickShot.attach(game.course)
+                    creatures.attach(game.course)
                 case .holed:
                     confetti.burst()
+                    creatures.clear()
                 case .reset:
                     putterInteraction.attach(nil, playerSpace: nil)
                     trickShot.attach(nil)
+                    creatures.attach(nil)
                 default:
                     break
                 }
