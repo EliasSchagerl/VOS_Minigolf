@@ -46,7 +46,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | Immersive Szene | Eine immersive Szene am Immersive-Space-Ursprung |
 | Start-Hebel | Ein großer Hebel („Experiment starten“) steht seitlich vor dem Spieler auf Griffhöhe |
 | Handinteraktion | Der Spieler kann den Hebel greifen und nach unten ziehen; Maus-/Trackpad-Drag als Simulator-Fallback |
-| Auslösebedingung | Beim Erreichen eines Winkels von ~60° an der X-Achse wird das Setup erzeugt |
+| Auslösebedingung | Beim Erreichen eines Winkels von 45° an der X-Achse wird das Setup erzeugt |
 | Spielfläche | Eine grüne Fläche als Bahn |
 | Golfschläger | Ein aus RealityKit-Grundformen zusammengesetzter Putter |
 | Golfball | Eine RealityKit-Sphere |
@@ -85,7 +85,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 2. Die immersive Szene öffnet sich: Der Spieler steht in einem Glaskasten mitten in einem Labor. Kameras an der Decke richten sich auf ihn, Forscher stehen mit Klemmbrettern draußen.
 3. Neben dem Spieler steht ein großer Hebel mit der Aufschrift „Experiment starten“.
 4. Der Spieler greift den Hebel und zieht ihn nach unten.
-5. Bei ≈ 60° wird die Aktivierung ausgelöst; der Hebel federt zurück. Der Labor-Monitor zeigt „Versuch #1“.
+5. Bei 45° wird die Aktivierung ausgelöst; der Hebel federt zurück. Der Labor-Monitor zeigt „Versuch #1“.
 6. Die Bahn mit Banden, Putter, Ball und Loch erscheint vor dem Spieler.
 7. Der Spieler greift den Putter und schlägt den Ball. Der Ball rollt, prallt an Banden ab und rollt aus. Der Monitor zählt die Schläge; die Forscher notieren eifrig.
 8. Ist der Ball wieder in Ruhe, wird der Spieler „zum Ball gezogen“: Die Bahn gleitet, bis der Ball wieder vor ihm liegt und das Loch geradeaus zeigt; der Putter steht hinter dem Ball. Dann kann der nächste Schlag erfolgen.
@@ -167,14 +167,14 @@ Aufgaben:
 - [x] Handbasierte Drag-Interaktion auf dem Gerät und Maus-/Trackpad-Drag als Simulator-Fallback implementieren.
 - [x] Die Drag-Geste auf den Hebelgriff beschränken (wichtig, sobald auch der Putter per Drag bewegt wird). *(umgesetzt mit `.targetedToAnyEntity()` + Prüfung `lever.isHandlePart(_:)`)*
 - [x] Die Bewegung auf die Rotation um die X-Achse beschränken (0°–60°).
-- [x] Den aktuellen Winkel auswerten und den Auslösepunkt bei ≈ 60° festlegen. *(Auslösung ab 58°)*
+- [x] Den aktuellen Winkel auswerten und den Auslösepunkt festlegen. *(Auslösung bei 45°; mechanischer Bereich weiterhin 0°–60°)*
 - [x] Ein `hasTriggered`-Flag **pro Zyklus** verwenden, damit ein Zug genau ein Ereignis auslöst.
 - [x] Nach der Auslösung den Hebel zurückfedern lassen; das Flag wird erst beim Loslassen (Ende des Zugs) zurückgesetzt.
 - [x] Den zweiten Zug als Reset-Signal verwenden (Setup entfernen, Zustand `ready`). *(Signal `onReset` steht; das Entfernen des Setups folgt mit Phase 4/5)*
 - [x] Auslöse-Test: Bei Aktivierung wird ein Konfetti-Burst (`ConfettiEntity`) abgefeuert.
 - [x] Auslösung und Reset im Simulator und auf dem Gerät testen. *(im Simulator geprüft; Gerätetest folgt in Phase 10)*
 
-**Ergebnis:** Der Hebel lässt sich mit der Hand (Gerät) bzw. Maus (Simulator) greifen und nach unten ziehen. Beim Erreichen von ≈ 60° wird genau ein Aktivierungsereignis ausgelöst; der nächste Zug löst den Reset aus.
+**Ergebnis:** Der Hebel lässt sich mit der Hand (Gerät) bzw. Maus (Simulator) greifen und nach unten ziehen. Beim Erreichen von 45° wird genau ein Aktivierungsereignis ausgelöst; der nächste Zug löst den Reset aus.
 
 ### Phase 4 – Minigolf-Objekte erstellen und platzieren
 
@@ -326,7 +326,7 @@ Aufgaben:
 - [ ] Start und Öffnen des Immersive Space auf Simulator und Gerät testen.
 - [ ] Position und Erreichbarkeit des Hebels prüfen.
 - [ ] Greifen und Herunterziehen mit der Hand auf dem Gerät testen; Maus-/Trackpad-Fallback im Simulator ausführlich testen.
-- [ ] Prüfen, ob der Auslösepunkt bei ≈ 60° zuverlässig erkannt wird und der Reset per zweitem Zug funktioniert.
+- [ ] Prüfen, ob der Auslösepunkt bei 45° zuverlässig erkannt wird und der Reset per zweitem Zug funktioniert.
 - [ ] Physik-Parameter abstimmen: Schlagstärke, Rollweite, Abprallverhalten, Ruhe-Schwellwert, Einloch-Geschwindigkeit.
 - [ ] Grenzfälle testen: sehr fester Schlag (kein Tunneling durch Banden/Glas), Ball bleibt am Lochrand liegen, Ball fällt von der Bahn, Reset während der Ball rollt.
 - [ ] Seismischen Putt testen: Auslösung nur in Reichweite, nur einmal pro Bahn, keine Auslösung durch normales Schlagen.
@@ -467,10 +467,10 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Platzierung | Relativ zum Immersive-Space-Ursprung (Bodenhöhe unter dem Nutzer, Blick entlang −Z); Setup unter `setupRoot` |
 | Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Glaskasten, Labor und Wandbildschirm wandern mit; der Hebel bleibt spielerbezogen |
 | Glaskasten | 2 m freie Fläche zwischen Bahn und Glas auf jeder Seite (≈ 4,9 m × 6,6 m × 3,1 m); muss größer bleiben als Ball-Abstand (0,9 m) + Körperfreiraum |
-| Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60°, danach Rückführung |
+| Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60° (Auslösung bei 45°), danach Rückführung |
 | Interaktionsart | Drag per Hand-Pinch auf dem Gerät, Maus-/Trackpad-Drag im Simulator; optional Hand-Tracking für den Putter |
 | Gestenzuordnung | Jede Drag-Geste per `.targetedToEntity(_:)` auf ihr Objekt (Hebelgriff, Putter) beschränkt |
-| Auslösung | Winkel ≥ ~60°, `hasTriggered` pro Zyklus |
+| Auslösung | Winkel ≥ 45°, `hasTriggered` pro Zyklus |
 | Reset | Zweiter Hebelzug setzt Setup, Winkel und Zustand zurück – kein extra Button |
 | Ballphysik | RealityKit-Physik: Ball dynamisch, Fläche/Banden/Glas statisch, Putter nur als Trigger-Greifbereich; Treffer per Swept-Test, Ballgeschwindigkeit per Code |
 | Einlochen | Logische Erkennung (Abstand + Geschwindigkeit) statt echter Lochgeometrie, plus Einsink-Animation |
@@ -527,7 +527,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 - [ ] Ein großer Hebel erscheint vor dem Spieler auf Griffhöhe.
 - [ ] Der Hebel kann auf dem visionOS-Gerät mit der Hand gegriffen werden.
 - [ ] Der Hebel lässt sich über Maus-/Trackpad-Drag im Simulator bedienen.
-- [ ] Der Hebel lässt sich kontrolliert um die X-Achse bis ~60° ziehen.
+- [ ] Der Hebel lässt sich kontrolliert um die X-Achse ziehen und löst bei 45° aus.
 - [ ] Beim Erreichen des Auslösewinkels wird das Setup genau einmal erzeugt.
 - [ ] Der Hebel kehrt anschließend in die Ausgangsposition zurück.
 - [ ] Spielfläche, Golfschläger, Golfball und Golfloch werden sichtbar und sind unter `setupRoot` sinnvoll positioniert.

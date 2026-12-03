@@ -7,7 +7,7 @@
 //
 //  Ablauf eines Zyklus (= ein Zug):
 //  1. Griff greifen → Winkel folgt der Hand/Maus (0° … 60°).
-//  2. Winkel ≥ Auslösewinkel → `hasTriggered = true`, Ereignis feuern, Hebel federt zurück.
+//  2. Winkel ≥ Auslösewinkel (45°) → `hasTriggered = true`, Ereignis feuern, Hebel federt zurück.
 //     Weitere Bewegungen im selben Zug werden ignoriert.
 //  3. Loslassen → Zyklus endet, `hasTriggered = false`, nächster Zug ist möglich.
 //
@@ -21,8 +21,9 @@ import SwiftUI
 @Observable
 final class LeverInteraction {
 
-    /// Ab diesem Winkel gilt der Hebel als ganz gezogen (knapp unter 60°, damit die Hand nicht exakt treffen muss).
-    static let triggerAngle: Float = LeverEntity.maxAngle - (2 * .pi / 180)
+    /// Ab diesem Winkel löst der Hebel aus (45°). Der mechanische Bereich reicht bis `LeverEntity.maxAngle` (60°),
+    /// wird aber nie erreicht, weil der Hebel beim Auslösen sofort zurückfedert.
+    static let triggerAngle: Float = .pi / 4
 
     let lever: LeverEntity
 

@@ -125,19 +125,28 @@ final class LeverEntity: Entity {
         let sign = Entity()
         sign.name = "leverSign"
 
-        let plate = ModelEntity(mesh: .generateBox(width: 0.15, height: 0.11, depth: 0.006, cornerRadius: 0.004),
+        let plateSize = SIMD2<Float>(0.15, 0.11)
+        let plate = ModelEntity(mesh: .generateBox(width: plateSize.x, height: plateSize.y, depth: 0.006, cornerRadius: 0.004),
                                 materials: [SimpleMaterial(color: .systemYellow, isMetallic: false)])
 
+        // Ohne Textfeld erzeugt: kein automatischer Umbruch, nur der feste Zeilenwechsel.
+        // Anschließend wird der Text gemessen, auf das Schild (mit Rand) skaliert und zentriert –
+        // so kann „EXPERIMENT“ nie mitten im Wort umbrechen.
         let textMesh = MeshResource.generateText(
             "EXPERIMENT\nSTARTEN",
             extrusionDepth: 0.001,
-            font: .systemFont(ofSize: 0.022, weight: .heavy),
-            containerFrame: CGRect(x: -0.07, y: -0.04, width: 0.14, height: 0.08),
+            font: .systemFont(ofSize: 0.02, weight: .heavy),
+            containerFrame: .zero,
             alignment: .center,
-            lineBreakMode: .byWordWrapping
+            lineBreakMode: .byClipping
         )
         let text = ModelEntity(mesh: textMesh, materials: [SimpleMaterial(color: .black, isMetallic: false)])
-        text.position = [0, 0, 0.0035]
+        let bounds = textMesh.bounds
+        let margin: Float = 0.012
+        let fit = min((plateSize.x - 2 * margin) / max(bounds.extents.x, 0.001),
+                      (plateSize.y - 2 * margin) / max(bounds.extents.y, 0.001))
+        text.scale = [fit, fit, 1]
+        text.position = [-bounds.center.x * fit, -bounds.center.y * fit, 0.0035]
 
         sign.addChild(plate)
         sign.addChild(text)
