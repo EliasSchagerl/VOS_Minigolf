@@ -29,7 +29,11 @@ struct LabMonitorView: View {
                 metric("Schläge", value: game.state.hasCourse ? "\(game.strokes)" : "–")
                 metric("Par", value: "\(game.par)")
                 metric("Bestwert", value: game.bestStrokes.map(String.init) ?? "–")
-                metric("Neutralisiert", value: game.state.hasCourse ? "\(game.creaturesDefeated)" : "–")
+                if let health = game.bossHealth {
+                    metric("Boss", value: health > 0 ? "\(health)/\(GameManager.bossMaxHealth)" : "K.O.")
+                } else {
+                    metric("Neutralisiert", value: game.state.hasCourse ? "\(game.creaturesDefeated)" : "–")
+                }
             }
 
             Spacer(minLength: 0)
@@ -90,7 +94,8 @@ struct LabMonitorView: View {
     }
 
     private var noticeColor: Color {
-        if game.state == .holed { return .green }
+        if game.state == .holed || game.bossHealth == 0 { return .green }
+        if game.state == .ballStolen { return .red }
         if game.isTrickShotAvailable || game.notice == "Seismischer Putt!" { return .yellow }
         return .orange
     }

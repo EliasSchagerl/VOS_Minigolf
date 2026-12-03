@@ -18,12 +18,17 @@ final class GolfBorderEntity: Entity {
     /// Dicke der Bande.
     static let thickness: Float = 0.03
 
-    required init() {
+    required convenience init() {
+        self.init(surfaceSize: [GolfSurfaceEntity.width, GolfSurfaceEntity.length])
+    }
+
+    /// - Parameter surfaceSize: Größe der Spielfläche, die umrandet wird (Breite X, Länge Z).
+    init(surfaceSize: SIMD2<Float>) {
         super.init()
         name = "golfBorders"
 
-        let width = GolfSurfaceEntity.width
-        let length = GolfSurfaceEntity.length
+        let width = surfaceSize.x
+        let length = surfaceSize.y
         let height = GolfSurfaceEntity.thickness + Self.heightAboveTurf
         let t = Self.thickness
 

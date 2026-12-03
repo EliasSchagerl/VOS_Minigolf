@@ -54,6 +54,10 @@ final class GameManager {
     private(set) var hasUsedTrickShot = false
     /// Auf dieser Bahn erledigte Gegner („Versuchsobjekte neutralisiert“).
     private(set) var creaturesDefeated = 0
+    /// Boss-Bahn: verbleibende Lebenspunkte des Riesen-Blobs (`nil` auf anderen Bahnen).
+    private(set) var bossHealth: Int?
+    /// Lebenspunkte des Riesen-Blobs zu Beginn.
+    static let bossMaxHealth = 5
 
     var par: Int { layout.par }
 
@@ -112,7 +116,7 @@ final class GameManager {
             startExperiment()
         case .activating:
             break // Aufbau läuft noch – Zug ignorieren.
-        case .aiming, .ballRolling, .holed:
+        case .aiming, .ballRolling, .holed, .ballStolen:
             reset()
         }
     }
@@ -133,14 +137,14 @@ final class GameManager {
     // MARK: - Gegner
 
     /// Gegner sind nur während des Spiels unterwegs (nicht beim Aufbau, nach dem Einlochen oder davor).
-    var allowsCreatures: Bool { state == .aiming || state == .ballRolling }
+    var allowsCreatures: Bool { state == .aiming || state == .ballRolling || state == .ballStolen }
 
     /// Ein Schleim-Blob schubst den Ball. Zählt nicht als Schlag.
     /// - Parameter velocity: zusätzliche Ballgeschwindigkeit (Raum der Bahn).
     func nudgeBall(velocity: SIMD3<Float>) {
         // Nicht während die Welt zum Ball gleitet – sonst würde der Ball rollen, obwohl
         // der Zustand danach auf `aiming` wechselt.
-        guard allowsCreatures, !isWorldMoving, let course else { return }
+        guard state == .aiming || state == .ballRolling, !isWorldMoving, let course else { return }
         if state == .aiming {
             course.ball.launch(velocity: velocity)
             setTrickShotAvailable(false)
@@ -158,6 +162,80 @@ final class GameManager {
         strokes += 1
         notice = "Getroffen! +1 Strafschlag"
         publish(.playerHit)
+    }
+
+    // MARK: - Boss-Bahn
+
+    /// Der Ball hat den Boss getroffen.
+    func bossHit() {
+        guard let health = bossHealth, health > 0 else { return }
+        bossHealth = health - 1
+        notice = health - 1 > 0 ? "Treffer! Noch \(health - 1)" : nil
+        publish(.bossHit(remaining: health - 1))
+    }
+
+    /// Der Boss ist besiegt: Loch öffnen.
+    func bossDefeated() {
+        guard let course else { return }
+        bossHealth = 0
+        course.bossPosition = nil
+        course.setHoleOpen(true, animated: true)
+        notice = "Boss besiegt! Das Loch ist offen"
+        publish(.bossDefeated)
+        publish(.creatureDefeated(.bossBlob))
+        creaturesDefeated += 1
+        // Liegt der Ball gerade still, zeigt der Putter jetzt zum Loch.
+        if state == .aiming {
+            CourseBuilder.placeClubBehindBall(in: course)
+        }
+    }
+
+    /// Der Dieb schnappt sich den Ball. Nur wenn der Ball liegt oder rollt.
+    /// - Returns: `true`, wenn der Ball jetzt gestohlen ist.
+    @discardableResult
+    func stealBall() -> Bool {
+        guard state == .aiming || state == .ballRolling, !isWorldMoving, let course else { return false }
+        course.ball.disablePhysics()
+        setMonitorActive(false)
+        setTrickShotAvailable(false)
+        notice = "Ball gestohlen!"
+        transition(to: .ballStolen)
+        publish(.ballStolen)
+        return true
+    }
+
+    /// Der Dieb wurde erwischt: Der Ball fällt an `position` (Raum der Bahn) zu Boden.
+    func dropStolenBall(at position: SIMD3<Float>) {
+        guard state == .ballStolen, let course else { return }
+        let bounds = course.ballBounds
+        let x = min(max(position.x, bounds.min.x), bounds.max.x)
+        let z = min(max(position.z, bounds.min.y), bounds.max.y)
+        let resting = SIMD3<Float>(x, course.groundHeight(atX: x, z: z) + GolfBallEntity.radius, z)
+        course.ball.position = resting
+        course.ball.enablePhysics()
+        course.ball.stop()
+        lastRestPosition = resting
+        notice = "Ball zurückerobert!"
+        publish(.ballRecovered)
+        bringBallToPlayer(course) { [weak self] in
+            self?.transition(to: .aiming)
+            self?.updateTrickShotAvailability()
+        }
+    }
+
+    /// Der Dieb ist mit dem Ball entkommen: Strafschlag, Ball zurück an die letzte Ruheposition.
+    func ballEscaped() {
+        guard state == .ballStolen, let course else { return }
+        strokes += 1
+        notice = "Ball geklaut! +1 Strafschlag"
+        course.ball.position = lastRestPosition
+        course.ball.enablePhysics()
+        course.ball.stop()
+        publish(.ballEscaped)
+        bringBallToPlayer(course) { [weak self] in
+            self?.transition(to: .aiming)
+            self?.updateTrickShotAvailability()
+        }
     }
 
     func creatureSpawned(_ kind: CreatureKind) {
@@ -201,7 +279,7 @@ final class GameManager {
 
     /// Prüft nach jedem Ruhezustand, ob der Seismische Putt verfügbar wird.
     private func updateTrickShotAvailability() {
-        guard let course, state == .aiming, !hasUsedTrickShot else {
+        guard let course, state == .aiming, !hasUsedTrickShot, course.isHoleOpen else {
             setTrickShotAvailable(false)
             return
         }
@@ -342,14 +420,16 @@ final class GameManager {
         isTrickShotAvailable = false
         hasUsedTrickShot = false
         creaturesDefeated = 0
+        bossHealth = layout == .boss ? Self.bossMaxHealth : nil
         lastRestPosition = CourseBuilder.ballStartPosition
 
         let newCourse = CourseBuilder.makeCourse(layout)
         newCourse.ball.components.set(BallMonitorComponent(
             holeCenter: newCourse.hole.position,
             turfTopY: CourseBuilder.turfTopY,
-            boundsMin: CourseBuilder.ballBounds.min,
-            boundsMax: CourseBuilder.ballBounds.max,
+            boundsMin: newCourse.ballBounds.min,
+            boundsMax: newCourse.ballBounds.max,
+            isHoleOpen: newCourse.isHoleOpen,
             onEvent: { [weak self] event in self?.handle(event) }
         ))
         world.addChild(newCourse.root)
@@ -380,6 +460,7 @@ final class GameManager {
         strokes = 0
         notice = nil
         hasUsedTrickShot = false
+        bossHealth = nil
         // Welt gleitet zurück in die Ausgangslage, damit der nächste Versuch gleich beginnt.
         if let world {
             world.move(to: Transform.identity, relativeTo: world.parent,

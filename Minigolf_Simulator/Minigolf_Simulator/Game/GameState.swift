@@ -23,12 +23,14 @@ enum GameState: Equatable, Sendable {
     case ballRolling
     /// Ball ist eingelocht (ab Phase 7).
     case holed
+    /// Boss-Bahn: Der Dieb trägt den Ball davon. Kein Schlag möglich, bis er erwischt wird.
+    case ballStolen
 
     /// `true`, solange eine Bahn existiert.
     var hasCourse: Bool {
         switch self {
         case .ready: false
-        case .activating, .aiming, .ballRolling, .holed: true
+        case .activating, .aiming, .ballRolling, .holed, .ballStolen: true
         }
     }
 
@@ -40,6 +42,7 @@ enum GameState: Equatable, Sendable {
         case .aiming: "Bereit zum Schlag"
         case .ballRolling: "Ball rollt …"
         case .holed: "Eingelocht! Hebel ziehen für einen neuen Versuch"
+        case .ballStolen: "Der Dieb hat den Ball – schlag ihn mit dem Schläger!"
         }
     }
 }

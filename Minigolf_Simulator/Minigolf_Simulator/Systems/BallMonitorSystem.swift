@@ -32,6 +32,8 @@ struct BallMonitorComponent: Component {
     var boundsMin: SIMD2<Float>
     var boundsMax: SIMD2<Float>
 
+    /// `false`, solange das Loch zu ist (Boss-Bahn vor dem Sieg) – dann keine Einloch-Erkennung.
+    var isHoleOpen = true
     /// Nur während `ballRolling` aktiv; nach einem Ereignis automatisch inaktiv.
     var isActive = false
     /// Empfänger der Ereignisse (GameManager).
@@ -100,7 +102,7 @@ struct BallMonitorSystem: System {
         // 2. Loch: nah genug an der Mitte und nicht zu schnell → einlochen, sonst Lip-out.
         let toHole = SIMD2<Float>(monitor.holeCenter.x - position.x, monitor.holeCenter.z - position.z)
         let holeDistance = simd_length(toHole)
-        if holeDistance < Self.captureRadius {
+        if monitor.isHoleOpen, holeDistance < Self.captureRadius {
             if horizontalSpeed < Self.captureSpeed {
                 return .holed
             }

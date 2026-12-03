@@ -36,6 +36,7 @@ struct LabMinigolf: View {
     @State private var playerBoundary = PlayerBoundary()
     @State private var handPutter = HandPutterController()
     @State private var creatures = CreatureManager()
+    @State private var bossFight = BossFightController()
     @State private var trackingSubscription: EventSubscription?
 
     init() {
@@ -111,7 +112,7 @@ struct LabMinigolf: View {
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
             // Hand-Modus (nur Gerät): Der Putter hängt an der rechten Hand.
             trackingSubscription = content.subscribe(to: SceneEvents.Update.self) {
-                [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction, creatures] event in
+                [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction, creatures, bossFight] event in
                 let head = arTracking.headPosition()
                 playerBoundary.update(head: head, playerSpace: setupRoot, world: labWorld.root,
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
@@ -119,11 +120,13 @@ struct LabMinigolf: View {
                                   course: game.course, putter: putterInteraction)
                 // Ausgebrochene Versuchsobjekte: Schleim-Blobs und (Bahn 2) Fräsdrohnen.
                 creatures.update(deltaTime: event.deltaTime, game: game, playerSpace: setupRoot, playerHead: head)
+                // Bahn 3: Riesen-Blob und Dieb.
+                bossFight.update(deltaTime: event.deltaTime, game: game, creatures: creatures)
             }
 
             let reactionController = LabReactionController(world: labWorld)
             reactions = reactionController
-            game.subscribe { [game, confetti, putterInteraction, trickShot, creatures] event in
+            game.subscribe { [game, confetti, putterInteraction, trickShot, creatures, bossFight] event in
                 reactionController.handle(event)
                 switch event {
                 case .experimentStarted:
@@ -131,13 +134,18 @@ struct LabMinigolf: View {
                     putterInteraction.attach(game.course, playerSpace: setupRoot)
                     trickShot.attach(game.course)
                     creatures.attach(game.course)
+                    bossFight.attach(game.course)
                 case .holed:
                     confetti.burst()
                     creatures.clear()
+                    bossFight.clear()
+                case .bossDefeated:
+                    confetti.burst()
                 case .reset:
                     putterInteraction.attach(nil, playerSpace: nil)
                     trickShot.attach(nil)
                     creatures.attach(nil)
+                    bossFight.attach(nil)
                 default:
                     break
                 }

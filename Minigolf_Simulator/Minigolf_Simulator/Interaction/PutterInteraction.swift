@@ -181,7 +181,7 @@ final class PutterInteraction {
         let delta = course.root.convert(direction: playerDelta, from: playerSpace)
 
         // Der Kopf gleitet über das Gelände (Rasen inkl. Hügel), plus Anhebung.
-        let bounds = CourseBuilder.clubBounds
+        let bounds = course.clubBounds
         let x = min(max(start.club.x + delta.x, bounds.min.x), bounds.max.x)
         let z = min(max(start.club.z + delta.z, bounds.min.y), bounds.max.y)
         let target = SIMD3<Float>(x, course.groundHeight(atX: x, z: z) + lift, z)

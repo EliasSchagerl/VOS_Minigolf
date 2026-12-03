@@ -35,6 +35,18 @@ enum GameEvent: Equatable, Sendable {
     case ballNudged
     /// Eine Fräsdrohne hat den Spieler getroffen (Strafschlag).
     case playerHit
+
+    // MARK: Boss-Bahn
+    /// Der Ball hat den Riesen-Blob getroffen; `remaining` = verbleibende Lebenspunkte.
+    case bossHit(remaining: Int)
+    /// Der Riesen-Blob ist besiegt, das Loch öffnet sich.
+    case bossDefeated
+    /// Der Dieb hat den Ball geschnappt.
+    case ballStolen
+    /// Der Dieb wurde erwischt und hat den Ball fallen gelassen.
+    case ballRecovered
+    /// Der Dieb ist mit dem Ball entkommen (Strafschlag, Ball zurück).
+    case ballEscaped
 }
 
 /// Arten von Gegnern („ausgebrochene Versuchsobjekte“).
@@ -43,4 +55,8 @@ enum CreatureKind: Equatable, Sendable {
     case slimeBlob
     /// Fliegt auf den Spieler zu; Treffer = Strafschlag – nur auf Bahn 2.
     case sawDrone
+    /// Stiehlt auf der Boss-Bahn den ruhenden Ball.
+    case thief
+    /// Riesen-Blob, Boss der Bahn 3.
+    case bossBlob
 }

@@ -72,7 +72,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 - Automatische Erkennung von Boden, Wänden oder Möbeln
 - Automatische Anpassung der Strecke an den realen Raum
 - Modulare oder zufällig generierte Hindernisse
-- Mehr als zwei Bahnen oder ein Levelsystem *(zwei Bahnen, die sich abwechseln, sind enthalten – siehe Phase 7)*
+- Mehr als drei Bahnen oder ein Levelsystem *(drei Bahnen, die sich abwechseln, sind enthalten – siehe Phasen 7 und 9b)*
 - Bestenliste oder Mehrspielerfunktion
 - Animierte USDZ-Figuren für Forscher (zunächst Grundformen mit einfachen Code-Animationen)
 - Aufwendige Menüs und Einstellungen
@@ -97,7 +97,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 
 ## 4. Schritt-für-Schritt-Implementierungsplan
 
-> Phasen 0–5 bilden Stufe A (MVP). Phasen 6–9a bilden Stufe B. Phase 10 testet beides.
+> Phasen 0–5 bilden Stufe A (MVP). Phasen 6–9b bilden Stufe B. Phase 10 testet beides.
 
 **Legende:** `[x]` erledigt · `[ ]` offen. Erledigte Punkte werden direkt in den Phasen abgehakt.
 
@@ -114,6 +114,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
 | 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
 | 9a | Ausgebrochene Versuchsobjekte (Gegner) | 🟢 erledigt (im Simulator geprüft) |
+| 9b | Bahn 3 „Boss“ | 🟢 erledigt (im Simulator geprüft; Bahnen wechseln sich wieder ab) |
 | 10 | Testen und Präsentation | ⚪ offen |
 
 ### Phase 0 – Technische Entscheidungen absichern
@@ -344,6 +345,30 @@ Aufgaben:
 
 **Ergebnis:** Auf beiden Bahnen muss der Spieler den Ball vor Schleim-Blobs schützen; auf Bahn 2 kommen zusätzlich Fräsdrohnen, die abgewehrt werden müssen.
 
+### Phase 9b – Bahn 3 „Boss“
+
+**Ziel:** Ein Boss-Level als dritte Bahn, im Wechsel mit Bahn 1 und 2.
+
+Regeln:
+- Arena 2,4 m × 3 m (passt mit ≥ 1,2 m freiem Rand in den Glaskasten). Par 7.
+- **Riesen-Blob:** wandert langsam durch die Mitte. Trifft ihn der rollende Ball (≥ 0,25 m/s), verliert er einen von **5 Lebenspunkten**, leuchtet rot auf, zuckt, schrumpft und spaltet einen kleinen Schleim-Blob ab; der Ball prallt ab. Bei 0 zerplatzt er. Berührt er den Ball sonst, stößt er ihn kräftig weg (≥ 1,2 m/s, kein Schlag); bei Überlappung wird der Ball sofort an seine Oberfläche gesetzt, damit er nie im Boss stecken bleibt. Beim Wandern plant er seine Wege so, dass er nicht durch den Ball läuft.
+- **Loch:** ist zu, bis der Boss besiegt ist, und öffnet sich dann mit Animation. Bis dahin zielen Putter und „Zum-Ball-Ziehen“ auf den Boss; der Seismische Putt ist erst danach möglich.
+- **Dieb:** taucht in Abständen am Arenarand auf, sobald der Ball still liegt, schnappt ihn und trägt ihn zum nächsten Rand. Trifft ihn der Schläger (Kopf oder Schaft) → er zerplatzt, der Ball fällt an Ort und Stelle. Erreicht er den Rand → **+1 Strafschlag**, Ball zurück an die letzte Ruheposition.
+- Schleim-Blobs gibt es wie auf allen Bahnen zusätzlich (inkl. der abgespaltenen).
+
+Aufgaben:
+- [x] Bahngröße pro Bahn statt fest (`CourseLayout.surfaceSize`, `surfaceCenter`, `holeXZ`; Fläche und Banden mit eigener Größe; Grenzen für Ball und Putter pro Bahn).
+- [x] `CourseLayout.boss` und **Test-Schalter** `CourseLayout.forcedLayout` (`nil` = Abwechseln; zum gezielten Testen einer Bahn z. B. auf `.boss` setzen).
+- [x] Loch erst nach dem Sieg öffnen (`Course.setHoleOpen`, Einloch-Erkennung im `BallMonitorSystem` abschaltbar); Zielrichtung zum Boss, solange das Loch zu ist.
+- [x] `BossBlobEntity` (großer Schleim-Tropfen mit wütenden Augen und einer Krone aus Laborkolben) und `ThiefEntity` (lila Wicht auf dünnen Beinen mit gelbem Auge und Beutel) – eigene Entwürfe.
+- [x] `BossFightController`: Wandern, Treffer und Abprallen, Lebenspunkte, Schrumpfen, Abspalten, Sieg; Dieb: Auftauchen, Schnappen, Wegtragen, Erwischen, Entkommen.
+- [x] `GameManager`: Zustand `ballStolen`, `bossHealth`, `bossHit`, `bossDefeated`, `stealBall`, `dropStolenBall`, `ballEscaped`; neue Ereignisse `bossHit`, `bossDefeated`, `ballStolen`, `ballRecovered`, `ballEscaped`.
+- [x] Scoreboard zeigt auf der Boss-Bahn die Lebenspunkte („Boss 3/5“, „K.O.“); Labor-Reaktionen und Konfetti beim Sieg.
+- [x] Boss-Bahn im Simulator testen und Schwierigkeit abstimmen. *(im Simulator geprüft; Boss stößt den Ball jetzt kräftig weg und weicht ihm aus)*
+- [x] **Test-Schalter zurücksetzen:** `CourseLayout.forcedLayout = nil`, damit sich die drei Bahnen wieder abwechseln.
+
+**Ergebnis:** Auf Bahn 3 muss der Spieler den Riesen-Blob fünfmal mit dem Ball treffen, den Ball vor dem Dieb schützen und danach einlochen.
+
 ### Phase 10 – Testen und Präsentation vorbereiten
 
 **Ziel:** Die Anwendung funktioniert zuverlässig und kann in einer kurzen Demonstration gezeigt werden.
@@ -387,6 +412,7 @@ Minigolf_Simulator/
     ├── Game/
     │   ├── CourseBuilder.swift          (neu – feste Anordnung der Bahn, Erzeugen als Gruppe)
     │   ├── CreatureManager.swift        (neu – Gegner: Auftauchen, Bewegung, Treffer)
+    │   ├── BossFightController.swift    (neu – Bahn 3: Boss und Dieb)
     │   ├── GameManager.swift            (neu – Ablauf, Setup, Reset, Zählung)
     │   ├── GameState.swift              (neu – ready / activating / aiming / ballRolling / holed)
     │   ├── GameEvent.swift              (neu – Ereignisse für Labor & UI)
@@ -402,7 +428,9 @@ Minigolf_Simulator/
     │   ├── GolfHillEntity.swift         (neu – runder Hügel für Bahn 2)
     │   ├── Creatures/
     │   │   ├── SlimeBlobEntity.swift    (neu – Schleim-Blob, schubst den Ball)
-    │   │   └── SawDroneEntity.swift     (neu – Fräsdrohne, greift den Spieler an)
+    │   │   ├── SawDroneEntity.swift     (neu – Fräsdrohne, greift den Spieler an)
+    │   │   ├── BossBlobEntity.swift     (neu – Riesen-Blob, Boss der Bahn 3)
+    │   │   └── ThiefEntity.swift        (neu – Dieb, stiehlt den Ball)
     │   ├── ConfettiEntity.swift         (neu – Konfetti-Burst, Auslöse-Test / Jubel-Effekt)
     │   └── Lab/
     │       ├── GlassBoxEntity.swift     (neu – Glaskasten mit Rahmen)
@@ -499,7 +527,7 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 | Deployment Target | visionOS 26.0 (bereits im Projekt gesetzt) |
 | Platzierung | Relativ zum Immersive-Space-Ursprung (Bodenhöhe unter dem Nutzer, Blick entlang −Z); Setup unter `setupRoot` |
 | Fortbewegung | Spieler bleibt stehen, die Bahn bewegt sich: Nach jedem Schlag gleitet sie, bis der Ball wieder vor dem Spieler liegt (Loch geradeaus). Glaskasten, Labor und Wandbildschirm wandern mit; der Hebel bleibt spielerbezogen |
-| Bahnen | Zwei Bahnen (Gerade, Hügel mit runder Grundfläche) wechseln sich pro Versuch ab; gleiche Ball-/Lochposition, Bestwert pro Bahn |
+| Bahnen | Drei Bahnen (Gerade, Hügel mit runder Grundfläche, Boss-Arena) wechseln sich pro Versuch ab; Bestwert pro Bahn. Zum Testen kann `CourseLayout.forcedLayout` eine Bahn erzwingen (Standard: `nil`) |
 | Glaskasten | 2 m freie Fläche zwischen Bahn und Glas auf jeder Seite (≈ 4,9 m × 6,6 m × 3,1 m); muss größer bleiben als Ball-Abstand (0,9 m) + Körperfreiraum |
 | Hebel | Seitlich vor dem Spieler auf Griffhöhe (~`[0.7, 1.0, -0.6]`); Rotation um X, 0°–60° (Auslösung bei 45°), danach Rückführung |
 | Interaktionsart | Hebel: Drag per Hand-Pinch bzw. Maus. Putter: auf dem Gerät Hand-Modus (hängt an der rechten Hand), im Simulator bzw. ohne erkannte Hand Drag |
@@ -545,10 +573,23 @@ Für den Hebel ist besonders wichtig, dass der bewegliche Griff getrennt vom fes
 
 ### Erweiterung 5 – Spielkomfort und Präsentation
 - Soundeffekte und Musik ausbauen.
-- Weitere Bahnen als „Versuchsreihen“ mit Levelwechsel (zwei Bahnen gibt es bereits).
+- Weitere Bahnen als „Versuchsreihen“ mit Levelwechsel (drei Bahnen gibt es bereits).
 - „Rasen anheben“ als zweite Trickschlag-Geste (siehe Phase 9, Variante).
 - Animierte USDZ-Forscher, Sprachausgabe der Forscher.
 - Gestaltung und visuelle Qualität verbessern.
+
+### Erweiterung 6 – Verfolgungsjagd auf einer Zickzack-Bahn (Idee)
+Alternative zum Boss-Level (Variante B aus der Boss-Planung), als eigene weitere Bahn denkbar.
+
+- **Spielidee:** Ein Monster verfolgt den Ball. Der Spieler kann nur schlagen, wenn der Ball liegt – jeder Schlag wird zum Wettlauf. Holt das Monster den Ball ein, frisst es ihn und der Versuch ist verloren. Ziel: das Loch erreichen, bevor das passiert.
+- **Bahnform:** keine gerade Bahn, sondern eine lange, **eckige S- bzw. Zickzack-Form** – mehrere gerade Abschnitte, die im rechten Winkel (oder schräg) abknicken. Dadurch passt eine lange Strecke in den bestehenden Glaskasten, und an jeder Ecke muss man über die Bande spielen oder sauber um die Kurve zielen.
+- **Technische Punkte:**
+  - Bahn aus mehreren rechteckigen Abschnitten zusammensetzen (Fläche + Banden je Abschnitt), mit Innen- und Außenbanden an den Knicken; Banden dürfen sich an den Ecken nicht doppeln, sonst entstehen Kanten, an denen der Ball hängen bleibt.
+  - Ball- und Putter-Grenzen sind dann kein einfaches Rechteck mehr: „Aus“-Erkennung und Putter-Begrenzung brauchen eine Prüfung „liegt der Punkt in einem der Abschnitte?“.
+  - Das Monster folgt nicht direkt dem Ball (sonst läuft es durch die Banden), sondern einem Pfad entlang der Mittellinie der Abschnitte bis zum Ball.
+  - Größe prüfen: Die Bahn muss inklusive 0,9 m Spielerabstand + Körperfreiraum in den Glaskasten passen – sonst Glaskasten/Raum für diese Bahn vergrößern.
+  - Wiederverwendbar: Ballphysik, Zum-Ball-Ziehen, Gegner-Logik, Treffer-Erkennung (Monster mit dem Schläger kurz zurückschlagen/betäuben?), Labor-Reaktionen, Scoreboard.
+- **Offene Fragen:** Kann man das Monster mit dem Schläger aufhalten (z. B. kurz betäuben)? Was passiert nach dem „Fressen“ – Versuch verloren oder Strafschläge und zurück zum Start?
 
 ---
 

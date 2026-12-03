@@ -28,6 +28,8 @@ final class CreatureManager {
         static let blobFirstDelay: Double = 5
         static let blobInterval: ClosedRange<Double> = 7...11
         static let maxBlobs = 2
+        /// Obergrenze inklusive der Blobs, die der Boss abspaltet.
+        static let maxBlobsWithBoss = 4
         static let blobSpeed: Float = 0.22
         static let blobPushSpeed: ClosedRange<Float> = 0.5...0.8
         static let blobPushCooldown: Double = 1.2
@@ -108,6 +110,21 @@ final class CreatureManager {
 
     // MARK: - Auftauchen
 
+    /// Lässt an `position` (Raum der Bahn) einen Blob auftauchen – z. B. vom Boss abgespalten.
+    func spawnBlob(at position: SIMD3<Float>, game: GameManager) {
+        guard let course, blobs.count < Config.maxBlobsWithBoss else { return }
+        let bounds = course.ballBounds
+        let margin = SlimeBlobEntity.radius
+        let x = min(max(position.x, bounds.min.x + margin), bounds.max.x - margin)
+        let z = min(max(position.z, bounds.min.y + margin), bounds.max.y - margin)
+        let blob = SlimeBlobEntity()
+        blob.position = [x, course.groundHeight(atX: x, z: z), z]
+        blob.scale = .init(repeating: 0.01)
+        course.root.addChild(blob)
+        blobs.append(Blob(entity: blob))
+        game.creatureSpawned(.slimeBlob)
+    }
+
     private func spawnIfDue(course: Course, game: GameManager) {
         if elapsed >= nextBlobTime {
             nextBlobTime = elapsed + Double.random(in: Config.blobInterval)
@@ -136,7 +153,7 @@ final class CreatureManager {
 
     /// Zufälliger Punkt auf der Bahn, nicht zu nah an Ball und Putter.
     private func blobSpawnPoint(course: Course) -> SIMD3<Float>? {
-        let bounds = CourseBuilder.ballBounds
+        let bounds = course.ballBounds
         let ball = SIMD2<Float>(course.ball.position.x, course.ball.position.z)
         let clubHead = course.club.headCenter(relativeTo: course.root)
         let club = SIMD2<Float>(clubHead.x, clubHead.z)
@@ -169,7 +186,7 @@ final class CreatureManager {
     private func updateBlobs(deltaTime: Double, course: Course, game: GameManager) {
         let ball = course.ball.position
         let clubHead = course.club.headCenter(relativeTo: course.root)
-        let bounds = CourseBuilder.ballBounds
+        let bounds = course.ballBounds
         var defeated: [Int] = []
 
         for index in blobs.indices {

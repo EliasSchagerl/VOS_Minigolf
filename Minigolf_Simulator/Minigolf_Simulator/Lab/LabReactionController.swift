@@ -66,6 +66,33 @@ final class LabReactionController {
             reactAll(.startled, spread: 0.2)
             flashCameras(count: 4)
 
+        case .creatureSpawned(.thief):
+            reactAll(.startled, spread: 0.3)
+
+        case .creatureSpawned(.bossBlob):
+            break
+
+        case .bossHit:
+            reactAll(.cheering, spread: 0.3)
+            flashCameras(count: 6)
+
+        case .bossDefeated:
+            reactAll(.cheering, spread: 0.2)
+            flashCameras(count: cameras.count)
+
+        case .ballStolen:
+            reactAll(.startled, spread: 0.2)
+            flashCameras(count: 3)
+
+        case .ballRecovered:
+            reactAll(.cheering, spread: 0.3)
+
+        case .ballEscaped:
+            reactAll(.headShake, spread: 0.3)
+            if let knocker = researchers.randomElement() {
+                react(knocker, .knock, delay: 0.1)
+            }
+
         case .creatureDefeated:
             reactAll(.cheering, spread: 0.3)
             flashCameras(count: 3)
