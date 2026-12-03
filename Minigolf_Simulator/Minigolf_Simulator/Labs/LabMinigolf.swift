@@ -100,13 +100,16 @@ struct LabMinigolf: View {
             }
             // Seismischer Putt: Putter meldet den Bodenschlag, TrickShotInteraction prüft und spielt Effekte.
             putterInteraction.canSlam = { [game] in
-                game.canTrickShot
+                game.canSlam
             }
             putterInteraction.onSlam = { [trickShot] impact in
                 trickShot.slam(at: impact)
             }
             trickShot.trigger = { [game] in
                 game.trickShot()
+            }
+            trickShot.triggerBorderRelease = { [game] in
+                game.borderRelease()
             }
 
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.

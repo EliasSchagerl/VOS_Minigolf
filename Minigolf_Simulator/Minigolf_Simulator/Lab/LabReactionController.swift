@@ -32,6 +32,13 @@ final class LabReactionController {
         case .ballStopped:
             break
 
+        case .borderReleaseAvailable:
+            break
+
+        case .borderRelease:
+            reactAll(.writing, spread: 0.3)
+            flashCameras(count: 2)
+
         case .trickShotAvailable:
             // Gespannte Erwartung: Wird die Versuchsperson es wagen?
             reactAll(.writing, spread: 0.5)

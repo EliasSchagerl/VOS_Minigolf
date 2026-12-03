@@ -2,8 +2,9 @@
 //  TrickShotInteraction.swift
 //  Minigolf_Simulator
 //
-//  Seismischer Putt: Prüft, ob ein Schlag auf den Rasen nah genug am Ball war, löst den
-//  Trickschlag im GameManager aus und spielt die Effekte ab:
+//  Bodenschlag mit Stoßwelle: Prüft, ob ein Schlag auf den Rasen nah genug am Ball war, und löst
+//  im GameManager den Seismischen Putt (nah am Loch) oder den Bandenstoß (Ball an der Bande) aus.
+//  Effekte des Seismischen Putts:
 //  - Ringwelle, die sich vom Einschlagpunkt über den Rasen ausbreitet
 //  - Rasenlupfer: vier Rasenstücke rund ums Loch heben sich kurz und kippen zum Loch
 //  - Erd- und Grashalm-Partikel am Einschlagpunkt
@@ -24,6 +25,8 @@ final class TrickShotInteraction {
 
     /// Löst den Trickschlag im GameManager aus; `true` bei Erfolg.
     var trigger: () -> Bool = { false }
+    /// Löst den Bandenstoß im GameManager aus; `true` bei Erfolg.
+    var triggerBorderRelease: () -> Bool = { false }
 
     private weak var course: Course?
 
@@ -36,12 +39,19 @@ final class TrickShotInteraction {
         guard let course else { return }
         let ball = course.ball.position
         let distance = simd_length(SIMD2<Float>(impact.x - ball.x, impact.z - ball.z))
-        guard distance <= Self.slamRadius, trigger() else { return }
-
+        guard distance <= Self.slamRadius else { return }
         let ground = SIMD3<Float>(impact.x, course.groundHeight(atX: impact.x, z: impact.z), impact.z)
-        playShockwave(at: ground, in: course.root)
-        playTurfLift(around: course.hole.position, in: course.root)
-        playDebris(at: ground, in: course.root)
+
+        if trigger() {
+            // Seismischer Putt: volle Effekte inkl. Rasenlupfer am Loch
+            playShockwave(at: ground, in: course.root)
+            playTurfLift(around: course.hole.position, in: course.root)
+            playDebris(at: ground, in: course.root)
+        } else if triggerBorderRelease() {
+            // Bandenstoß: Stoßwelle und Erde, der Ball hüpft von der Bande weg
+            playShockwave(at: ground, in: course.root)
+            playDebris(at: ground, in: course.root)
+        }
     }
 
     // MARK: - Ringwelle

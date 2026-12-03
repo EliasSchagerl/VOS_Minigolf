@@ -34,6 +34,14 @@ final class GameManager {
     static let trickShotAngleScatter: Float = 9 * .pi / 180
     static let trickShotSpeedScatter: ClosedRange<Float> = 0.9...1.15
 
+    // MARK: Bandenstoß
+    /// Liegt die Ballmitte höchstens so weit von ihrer Grenze an der Bande entfernt, ist der Bandenstoß möglich (m).
+    static let borderReleaseRange: Float = 0.05
+    /// So weit soll der Bandenstoß den Ball von der Bande wegschieben (m).
+    static let borderReleaseDistance: Float = 0.25
+    /// Aufwärtsgeschwindigkeit des kleinen Hüpfers beim Bandenstoß (m/s).
+    static let borderReleaseHopSpeed: Float = 0.5
+
     private(set) var state: GameState = .ready
     /// Anzahl gestarteter Experimente (Hebelzüge zum Start) seit App-Start.
     private(set) var attempt = 0
@@ -50,6 +58,8 @@ final class GameManager {
     private(set) var notice: String?
     /// Seismischer Putt gerade möglich (Ball ruht nah am Loch, auf dieser Bahn noch nicht benutzt).
     private(set) var isTrickShotAvailable = false
+    /// Bandenstoß gerade möglich (Ball ruht direkt an einer Bande oder in einer Ecke).
+    private(set) var isBorderReleaseAvailable = false
     /// Seismischer Putt auf dieser Bahn bereits benutzt (einmal pro Bahn).
     private(set) var hasUsedTrickShot = false
     /// Auf dieser Bahn erledigte Gegner („Versuchsobjekte neutralisiert“).
@@ -82,6 +92,10 @@ final class GameManager {
     var canStrike: Bool { state == .aiming }
     /// `true`, wenn der Seismische Putt jetzt ausgelöst werden darf.
     var canTrickShot: Bool { state == .aiming && isTrickShotAvailable }
+    /// `true`, wenn der Bandenstoß jetzt ausgelöst werden darf.
+    var canBorderRelease: Bool { state == .aiming && isBorderReleaseAvailable }
+    /// Löst ein Bodenschlag gerade etwas aus (Seismischer Putt oder Bandenstoß)?
+    var canSlam: Bool { canTrickShot || canBorderRelease }
 
     /// Statuszeile für das Scoreboard (berücksichtigt den Seismischen Putt).
     var statusText: String {
@@ -90,6 +104,13 @@ final class GameManager {
             return "Seismischer Putt: Doppelklick auf den Putter"
             #else
             return "Seismischer Putt: Schläger kräftig auf den Rasen schlagen"
+            #endif
+        }
+        if canBorderRelease {
+            #if targetEnvironment(simulator)
+            return "Bandenstoß: Doppelklick auf den Putter löst den Ball von der Bande"
+            #else
+            return "Bandenstoß: Schläger auf den Rasen schlagen löst den Ball von der Bande"
             #endif
         }
         return state.statusText
@@ -278,25 +299,68 @@ final class GameManager {
     }
 
     /// Prüft nach jedem Ruhezustand, ob der Seismische Putt verfügbar wird.
+    /// Prüft nach jedem Ruhezustand die Spezialschläge per Bodenschlag:
+    /// Seismischer Putt (nah am Loch, einmal pro Bahn) hat Vorrang vor dem Bandenstoß (Ball an der Bande).
     private func updateTrickShotAvailability() {
-        guard let course, state == .aiming, !hasUsedTrickShot, course.isHoleOpen else {
+        guard let course, state == .aiming else {
             setTrickShotAvailable(false)
             return
         }
         let ball = course.ball.position
-        let hole = course.hole.position
-        let distance = simd_length(SIMD2<Float>(hole.x - ball.x, hole.z - ball.z))
-        let available = distance <= Self.trickShotRange
-        setTrickShotAvailable(available)
-        if available {
+        var trickShot = false
+        if !hasUsedTrickShot, course.isHoleOpen {
+            let hole = course.hole.position
+            trickShot = simd_length(SIMD2<Float>(hole.x - ball.x, hole.z - ball.z)) <= Self.trickShotRange
+        }
+        setTrickShotAvailable(trickShot)
+        if trickShot {
             notice = "Seismischer Putt bereit!"
             publish(.trickShotAvailable)
+            return
+        }
+
+        isBorderReleaseAvailable = borderReleaseDirection(in: course) != nil
+        if isBorderReleaseAvailable {
+            notice = "Ball an der Bande!"
+            publish(.borderReleaseAvailable)
         }
     }
 
+    /// Setzt die Verfügbarkeit des Seismischen Putts. `false` schaltet auch den Bandenstoß ab
+    /// (alle Aufrufer mit `false` sind Situationen, in denen der Ball nicht mehr ruht).
     private func setTrickShotAvailable(_ available: Bool) {
         isTrickShotAvailable = available
+        if !available { isBorderReleaseAvailable = false }
         course?.hole.setHighlighted(available)
+    }
+
+    /// Richtung weg von den Banden, an denen der Ball anliegt (in einer Ecke schräg), sonst `nil`.
+    private func borderReleaseDirection(in course: Course) -> SIMD2<Float>? {
+        let bounds = course.ballBounds
+        let ball = SIMD2<Float>(course.ball.position.x, course.ball.position.z)
+        let range = Self.borderReleaseRange
+        var direction = SIMD2<Float>(0, 0)
+        if ball.x - bounds.min.x < range { direction.x += 1 }
+        if bounds.max.x - ball.x < range { direction.x -= 1 }
+        if ball.y - bounds.min.y < range { direction.y += 1 }
+        if bounds.max.y - ball.y < range { direction.y -= 1 }
+        return simd_length(direction) > 0 ? simd_normalize(direction) : nil
+    }
+
+    /// Bandenstoß: Die Stoßwelle löst den Ball von der Bande (kleiner Hüpfer, ca. 25 cm weg).
+    /// Rettungshilfe – zählt nicht als Schlag und ist beliebig oft möglich.
+    /// - Returns: `true`, wenn der Bandenstoß ausgelöst wurde (für die Effekte).
+    @discardableResult
+    func borderRelease() -> Bool {
+        guard canBorderRelease, let course, let direction = borderReleaseDirection(in: course) else { return false }
+        let speed = BallPhysicsConfig.ballLinearDamping * Self.borderReleaseDistance + 0.2
+        course.ball.launch(velocity: [direction.x * speed, Self.borderReleaseHopSpeed, direction.y * speed])
+        isBorderReleaseAvailable = false
+        notice = "Bandenstoß!"
+        setMonitorActive(true)
+        transition(to: .ballRolling)
+        publish(.borderRelease)
+        return true
     }
 
     // MARK: - Ballüberwachung

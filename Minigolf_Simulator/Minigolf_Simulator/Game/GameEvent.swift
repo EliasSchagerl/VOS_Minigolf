@@ -21,6 +21,10 @@ enum GameEvent: Equatable, Sendable {
     case trickShotAvailable
     /// Seismischer Putt wurde ausgelöst (ab Phase 9).
     case trickShotUsed
+    /// Ball liegt direkt an einer Bande – der Bandenstoß ist möglich.
+    case borderReleaseAvailable
+    /// Bandenstoß: Die Stoßwelle hat den Ball von der Bande gelöst (kein Schlag).
+    case borderRelease
     /// Ball ist im Loch (ab Phase 7).
     case holed(strokes: Int, par: Int)
     /// Hebel erneut gezogen, Bahn wurde entfernt.

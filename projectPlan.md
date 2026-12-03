@@ -112,7 +112,7 @@ Die Umsetzung erfolgt in zwei Stufen: **Stufe A (MVP)** liefert Hebel und statis
 | 6 | Ballphysik und Schlagen | 🟢 erledigt (im Simulator geprüft); Hand-Modus umgesetzt, Gerätetest offen |
 | 7 | Loch, Schlagzähler, Regeln | 🟢 erledigt (inkl. „zum Ball ziehen“ und zweiter Bahn „Hügel“, im Simulator geprüft) |
 | 8 | Labor-Welt | 🟢 erledigt (inkl. Spieler-Kollision, im Simulator geprüft; optional: Sprechblasen/Sounds offen) |
-| 9 | Seismischer Putt | 🟢 erledigt (im Simulator geprüft; Variante „Rasen anheben“ offen) |
+| 9 | Seismischer Putt | 🟢 erledigt (inkl. Bandenstoß, im Simulator geprüft; Variante „Rasen anheben“ offen) |
 | 9a | Ausgebrochene Versuchsobjekte (Gegner) | 🟢 erledigt (im Simulator geprüft) |
 | 9b | Bahn 3 „Boss“ | 🟢 erledigt (im Simulator geprüft; Bahnen wechseln sich wieder ab) |
 | 10 | Testen und Präsentation | ⚪ offen |
@@ -319,6 +319,8 @@ Aufgaben:
   - [x] Kurzes Kamerablitzen und Forscher-Reaktion (`trickShotUsed`).
 - [x] **Verfügbarkeit:** Nach jedem Ruhezustand prüft der `GameManager` Abstand (≤ 25 cm) und ob der Trick auf dieser Bahn schon benutzt wurde. Dann leuchtet der Lochrand orange und pulsiert, das Scoreboard zeigt „Seismischer Putt bereit!“ samt Anleitung, die Forscher beginnen gespannt zu notieren.
 - [x] Seismischen Putt im Simulator testen (Doppelklick, Effekte, Treffer/Lip-out, nur einmal pro Bahn, normale Schläge lösen nichts aus). *(im Simulator geprüft)*
+- [x] **Bandenstoß:** Liegt der Ball still und höchstens 5 cm an einer Bande (oder in einer Ecke), löst derselbe Bodenschlag (Gerät: Schlag auf den Rasen, Simulator: Doppelklick auf den Putter) eine Stoßwelle aus, die den Ball mit kleinem Hüpfer ca. 25 cm von der Bande wegschiebt – in einer Ecke schräg von beiden Banden weg. Rettungshilfe: zählt nicht als Schlag, beliebig oft. Der Seismische Putt hat Vorrang, wenn beides möglich ist. Hinweis „Ball an der Bande!“ auf dem Scoreboard (cyan).
+- [x] Bandenstoß im Simulator testen (Ball an der Bande und in einer Ecke). *(im Simulator geprüft)*
 - [ ] **Variante für später:** „Rasen anheben“ als eigene Geste – der Spieler greift die Kante eines Rasenstücks und hebt es an; das Rasenstück wird als kinematischer Körper gekippt und der Ball rollt physikalisch ins Loch.
 
 **Ergebnis:** Liegt der Ball nah am Loch, kann der Spieler ihn durch einen Schlag auf den Boden spektakulär einlochen; Labor und Forscher reagieren darauf.

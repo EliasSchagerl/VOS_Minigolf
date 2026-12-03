@@ -97,6 +97,7 @@ struct LabMonitorView: View {
         if game.state == .holed || game.bossHealth == 0 { return .green }
         if game.state == .ballStolen { return .red }
         if game.isTrickShotAvailable || game.notice == "Seismischer Putt!" { return .yellow }
+        if game.isBorderReleaseAvailable || game.notice == "Bandenstoß!" { return .cyan }
         return .orange
     }
 }
