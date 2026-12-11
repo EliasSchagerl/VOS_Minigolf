@@ -89,6 +89,11 @@ final class GolfClubEntity: Entity {
         components.set(HoverEffectComponent())
     }
 
+    /// Schaltet Greifen/Hover per Hand oder Blick ein oder aus (im Hand-Modus aus).
+    func setTouchInputEnabled(_ enabled: Bool) {
+        components[InputTargetComponent.self]?.isEnabled = enabled
+    }
+
     // MARK: - Schaft
 
     /// Richtet den Schaft auf einen Punkt aus (Raum des Parents, z. B. der Griffpunkt der Hand).

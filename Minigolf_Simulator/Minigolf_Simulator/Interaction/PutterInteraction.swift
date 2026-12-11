@@ -74,6 +74,7 @@ final class PutterInteraction {
         dragStart = nil
         headVelocity = .zero
         headSpeed = 0
+        course?.club.setTouchInputEnabled(!isHandModeActive)
     }
 
     // MARK: - Geste
@@ -136,7 +137,13 @@ final class PutterInteraction {
         headSpeed = 0
         verticalSpeed = 0
         lastUpdateTime = ProcessInfo.processInfo.systemUptime
-        guard !active, let course else { return }
+        guard let course else { return }
+        // Im Hand-Modus darf eine Berührung des Putters (Hand liegt am Griff, Finger streift
+        // den Schaft) keinen Drag auslösen – sonst springt er zwischen Hand und Drag hin und her.
+        course.club.setTouchInputEnabled(!active)
+        // Laufende Animationen (z. B. „zurück auf den Boden“) würden gegen die Handpose kämpfen.
+        course.club.stopAllAnimations()
+        guard !active else { return }
         course.club.resetShaft()
         let club = course.club.position
         course.club.position.y = course.groundHeight(atX: club.x, z: club.z)
@@ -220,7 +227,8 @@ final class PutterInteraction {
     }
 
     private func dragEnded(_ value: EntityTargetValue<DragGesture.Value>) {
-        guard let course, course.club.contains(value.entity) else { return }
+        // Nur einen Drag beenden, der wirklich gestartet wurde – nie im Hand-Modus.
+        guard let course, course.club.contains(value.entity), dragStart != nil, !isHandModeActive else { return }
         dragStart = nil
         headVelocity = .zero
         headSpeed = 0
