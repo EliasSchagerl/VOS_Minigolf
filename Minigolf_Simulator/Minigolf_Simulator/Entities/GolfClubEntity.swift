@@ -69,38 +69,40 @@ final class GolfClubEntity: Entity {
         makeGrabbable()
     }
 
-    /// Greifbereich für die Drag-Geste: großzügige Formen um Kopf und Schaft.
+    /// Greifbereich: großzügige Formen um Kopf und Schaft (Standardneigung).
+    /// Auch für den Greif-Stellvertreter des Hand-Modus (`HandPutterController`).
+    static var grabShapes: [ShapeResource] {
+        let tilt = simd_quatf(angle: shaftTilt, axis: [1, 0, 0])
+        let shaftCenter = SIMD3<Float>(0, headSize.y, 0) + tilt.act([0, shaftLength / 2, 0])
+        return [
+            .generateBox(size: headSize + [0.03, 0.03, 0.03])
+                .offsetBy(translation: [0, headSize.y / 2, 0]),
+            .generateBox(size: [0.06, shaftLength, 0.06])
+                .offsetBy(rotation: tilt, translation: shaftCenter)
+        ]
+    }
+
+    /// Unsichtbarer Greif-Stellvertreter des Hand-Modus (nur Gerät), sonst `nil`.
+    weak var grabProxy: Entity?
+
+    /// Greifbereich für die Drag-Geste.
     /// Als `.trigger`, damit der Schläger den Ball nie physikalisch schiebt –
     /// der Schlag wird ausschließlich in `PutterInteraction` berechnet.
     private func makeGrabbable() {
-        let tilt = simd_quatf(angle: Self.shaftTilt, axis: [1, 0, 0])
-        let shaftCenter = SIMD3<Float>(0, Self.headSize.y, 0) + tilt.act([0, Self.shaftLength / 2, 0])
-
-        components.set(CollisionComponent(
-            shapes: [
-                .generateBox(size: Self.headSize + [0.03, 0.03, 0.03])
-                    .offsetBy(translation: [0, Self.headSize.y / 2, 0]),
-                .generateBox(size: [0.06, Self.shaftLength, 0.06])
-                    .offsetBy(rotation: tilt, translation: shaftCenter)
-            ],
-            mode: .trigger
-        ))
+        components.set(CollisionComponent(shapes: Self.grabShapes, mode: .trigger))
         components.set(InputTargetComponent())
         components.set(HoverEffectComponent())
     }
 
-    /// Schaltet Greifen/Hover per Hand oder Blick ein oder aus (im Hand-Modus aus).
+    /// Schaltet Greifen/Hover per Drag-Geste ein oder aus (auf dem Gerät aus: Dort greift
+    /// der Stellvertreter mit `ManipulationComponent`).
     func setTouchInputEnabled(_ enabled: Bool) {
         components[InputTargetComponent.self]?.isEnabled = enabled
     }
 
-    /// Mit Hand-Tracking greift die Hand selbst (`HandPutterController`): Die Drag-Geste
-    /// reagiert dann nur noch auf Blick + Pinch aus der Ferne, nicht auf Berührungen.
-    func setDirectInputAllowed(_ allowed: Bool) {
-        let types: InputTargetComponent.InputType = allowed ? .all : .indirect
-        guard var target = components[InputTargetComponent.self], target.allowedInputTypes != types else { return }
-        target.allowedInputTypes = types
-        components.set(target)
+    /// `true`, wenn `entity` zum Schläger gehört oder sein Greif-Stellvertreter ist.
+    func isGrabTarget(_ entity: Entity) -> Bool {
+        contains(entity) || (grabProxy.map { entity === $0 } ?? false)
     }
 
     // MARK: - Schaft

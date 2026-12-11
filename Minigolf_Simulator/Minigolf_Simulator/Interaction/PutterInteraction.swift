@@ -57,7 +57,7 @@ final class PutterInteraction {
     @ObservationIgnored private var verticalSpeed: Float = 0
     /// Läuft gerade die automatische Schlagbewegung?
     @ObservationIgnored private var isAutoSlamming = false
-    /// Hand-Modus: Der Putter folgt der rechten Hand (`HandPutterController`), Drag ist aus.
+    /// Hand-Modus: Der Putter wird per `ManipulationComponent` gehalten (`HandPutterController`), Drag ist aus.
     private(set) var isHandModeActive = false
 
     /// Größter Sprung des Kopfs pro Update, der noch als Bewegung zählt (m).
@@ -74,7 +74,6 @@ final class PutterInteraction {
         dragStart = nil
         headVelocity = .zero
         headSpeed = 0
-        course?.club.setTouchInputEnabled(!isHandModeActive)
     }
 
     // MARK: - Geste
@@ -98,7 +97,7 @@ final class PutterInteraction {
         TapGesture(count: 2)
             .targetedToAnyEntity()
             .onEnded { [weak self] value in
-                guard let self, let course = self.course, course.club.contains(value.entity) else { return }
+                guard let self, let course = self.course, course.club.isGrabTarget(value.entity) else { return }
                 self.performAutoSlam(course: course)
             }
     }
@@ -138,9 +137,6 @@ final class PutterInteraction {
         verticalSpeed = 0
         lastUpdateTime = ProcessInfo.processInfo.systemUptime
         guard let course else { return }
-        // Im Hand-Modus darf eine Berührung des Putters (Hand liegt am Griff, Finger streift
-        // den Schaft) keinen Drag auslösen – sonst springt er zwischen Hand und Drag hin und her.
-        course.club.setTouchInputEnabled(!active)
         // Laufende Animationen (z. B. „zurück auf den Boden“) würden gegen die Handpose kämpfen.
         course.club.stopAllAnimations()
         guard !active else { return }

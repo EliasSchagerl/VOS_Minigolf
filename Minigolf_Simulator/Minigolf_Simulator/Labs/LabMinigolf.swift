@@ -38,6 +38,7 @@ struct LabMinigolf: View {
     @State private var creatures = CreatureManager()
     @State private var bossFight = BossFightController()
     @State private var trackingSubscription: EventSubscription?
+    @State private var manipulationSubscriptions: [EventSubscription] = []
 
     init() {
         BallMonitorComponent.registerComponent()
@@ -113,19 +114,33 @@ struct LabMinigolf: View {
             }
 
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
-            // Hand-Modus (nur Gerät): Greifgeste am Putter → er folgt der rechten Hand.
+            // Hand-Modus (nur Gerät): Putter per ManipulationComponent greifen.
             trackingSubscription = content.subscribe(to: SceneEvents.Update.self) {
                 [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction, creatures, bossFight] event in
                 let head = arTracking.headPosition()
                 playerBoundary.update(head: head, playerSpace: setupRoot, world: labWorld.root,
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
-                handPutter.update(hand: arTracking.rightHandPose(), playerSpace: setupRoot,
-                                  course: game.course, putter: putterInteraction)
+                handPutter.update(course: game.course, putter: putterInteraction)
                 // Ausgebrochene Versuchsobjekte: Schleim-Blobs (Fräsdrohnen derzeit aus).
                 creatures.update(deltaTime: event.deltaTime, game: game, playerSpace: setupRoot, playerHead: head)
                 // Bahn 3: Riesen-Blob und Dieb.
                 bossFight.update(deltaTime: event.deltaTime, game: game, creatures: creatures)
             }
+
+            // Hand-Modus: Greifen und Loslassen des Putters (ManipulationComponent).
+            manipulationSubscriptions = [
+                content.subscribe(to: ManipulationEvents.WillBegin.self) { [game, handPutter, putterInteraction] event in
+                    let pivot = event.pivotPoint
+                    handPutter.manipulationWillBegin(entity: event.entity, pivot: [pivot.x, pivot.y, pivot.z],
+                                                     course: game.course, putter: putterInteraction)
+                },
+                content.subscribe(to: ManipulationEvents.WillRelease.self) { [game, handPutter, putterInteraction] event in
+                    handPutter.manipulationDidEnd(entity: event.entity, course: game.course, putter: putterInteraction)
+                },
+                content.subscribe(to: ManipulationEvents.WillEnd.self) { [game, handPutter, putterInteraction] event in
+                    handPutter.manipulationDidEnd(entity: event.entity, course: game.course, putter: putterInteraction)
+                }
+            ]
 
             let reactionController = LabReactionController(world: labWorld)
             reactions = reactionController
