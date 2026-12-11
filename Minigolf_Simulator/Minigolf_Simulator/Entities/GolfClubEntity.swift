@@ -94,18 +94,31 @@ final class GolfClubEntity: Entity {
         components[InputTargetComponent.self]?.isEnabled = enabled
     }
 
-    // MARK: - Schaft
-
-    /// Richtet den Schaft auf einen Punkt aus (Raum des Parents, z. B. der Griffpunkt der Hand).
-    func pointShaft(atCourseSpacePoint point: SIMD3<Float>) {
-        let local = convert(position: point, from: parent) - hosel.position
-        guard simd_length(local) > 0.01 else { return }
-        hosel.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(local))
+    /// Mit Hand-Tracking greift die Hand selbst (`HandPutterController`): Die Drag-Geste
+    /// reagiert dann nur noch auf Blick + Pinch aus der Ferne, nicht auf Berührungen.
+    func setDirectInputAllowed(_ allowed: Bool) {
+        let types: InputTargetComponent.InputType = allowed ? .all : .indirect
+        guard var target = components[InputTargetComponent.self], target.allowedInputTypes != types else { return }
+        target.allowedInputTypes = types
+        components.set(target)
     }
+
+    // MARK: - Schaft
 
     /// Oberes Ende des Schafts (Griffende) im Raum von `reference`.
     func gripEnd(relativeTo reference: Entity?) -> SIMD3<Float> {
         hosel.convert(position: [0, Self.shaftLength, 0], to: reference)
+    }
+
+    /// Griffpunkt (`gripDistance` vom Schaftansatz) im Raum von `reference`.
+    func gripPoint(relativeTo reference: Entity?) -> SIMD3<Float> {
+        hosel.convert(position: [0, Self.gripDistance, 0], to: reference)
+    }
+
+    /// Drehung um die Hochachse (Richtung der Schlagfläche, wie `CourseBuilder.yaw(facing:)`).
+    var yaw: Float {
+        let q = orientation
+        return 2 * atan2(q.imag.y, q.real)
     }
 
     /// Mitte des Schlägerkopfs im Raum von `reference`.

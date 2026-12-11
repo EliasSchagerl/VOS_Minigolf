@@ -2,19 +2,29 @@
 //  HandPutterController.swift
 //  Minigolf_Simulator
 //
-//  Hand-Modus (nur Gerät): Der Putter hängt an der rechten Hand – ohne Pinch, wie ein
-//  echter Schläger. Das Griffende sitzt in der Handfläche, der Schaft hat eine feste Länge.
+//  Hand-Modus (nur Gerät): Der Putter folgt der rechten Hand, solange sie ihn mit der
+//  Greifgeste (Daumen + Zeigefinger) hält.
 //
-//  Berechnung pro Frame (Raum der Bahn):
-//  - Hand hoch genug: Der Putter hängt senkrecht nach unten, der Kopf schwebt (Anheben,
-//    Seismischer Putt durch kräftiges Herunterschlagen).
-//  - Hand tiefer: Der Kopf liegt auf dem Boden (Rasen oder Hügel) und rückt so weit nach
-//    vorn, dass die Schaftlänge stimmt – der Schaft neigt sich zur Hand.
-//  - „Vorn“ und die Schlagfläche zeigen vom Körper (Kopf des Spielers) zur Hand.
+//  Greifen:
+//  - Die Greifgeste muss am Schläger beginnen (nah an Schaft oder Kopf). Eine Hand, die
+//    nur in der Nähe ist oder ihn streift, bewegt ihn nicht.
+//  - Gegriffen wird dort, wo die Finger sind: Der Abstand zwischen Fingern und Griffpunkt
+//    bleibt erhalten, der Schläger springt beim Greifen nicht in die Hand.
+//  - Finger auf → loslassen, der Schläger fällt auf den Boden. Versetzt das Spiel den
+//    Schläger (z. B. hinter den Ball), wird er ebenfalls losgelassen.
+//
+//  Ausrichtung: Der Schläger ist starr – der Schaft behält immer seine feste, leichte
+//  Neigung (`GolfClubEntity.shaftTilt`). Er dreht sich nur um die Hochachse, und zwar um
+//  so viel, wie sich die Hand seit dem Greifen um die Hochachse gedreht hat. Kippen und
+//  Rollen der Hand werden ignoriert.
+//
+//  Höhe: Der Kopf hängt starr unter dem Griff. Würde er in den Boden (Rasen oder Hügel)
+//  fahren, bleibt er auf dem Boden – er rutscht dabei nicht weg und kippt nicht, damit
+//  ein Bodenschlag (Seismischer Putt) sauber erkannt wird.
 //  Die Bahn wirkt nur als Boden; der Kopf kann über die Banden hinaus bewegt werden.
 //
-//  Wird die rechte Hand länger als `lostHandGrace` nicht erkannt (oder gibt es kein
-//  Hand-Tracking, z. B. im Simulator), übernimmt wieder der Drag-Modus.
+//  Wird die rechte Hand länger als `lostHandGrace` nicht erkannt, wird losgelassen.
+//  Ohne Hand-Tracking (Simulator) bleibt der Drag-Modus.
 //
 
 import Foundation
@@ -23,74 +33,142 @@ import RealityKit
 @MainActor
 final class HandPutterController {
 
-    /// So lange darf die Hand verloren gehen, bevor der Drag-Modus übernimmt (s).
+    /// So lange darf die Hand verloren gehen, bevor losgelassen wird (s).
     static let lostHandGrace: TimeInterval = 0.4
+    /// Greifgeste: Fingerspitzen enger als das → geschlossen; weiter als `pinchOpen` → offen.
+    static let pinchClose: Float = 0.025
+    static let pinchOpen: Float = 0.045
+    /// So nah muss die Greifgeste am Schläger beginnen (m).
+    static let grabRadius: Float = 0.12
+    /// Glättung der Drehung (Zeitkonstante in s) gegen Zittern des Hand-Trackings.
+    static let yawSmoothing: Double = 0.06
+    /// Weicht der Schläger um mehr als das von der zuletzt gesetzten Lage ab, hat ihn das
+    /// Spiel versetzt (m bzw. rad) → loslassen.
+    static let externalMoveTolerance: Float = 0.02
+    static let externalTurnTolerance: Float = 0.05
 
+    private struct Grab {
+        /// Griffpunkt minus Fingerpunkt beim Greifen (Raum der Bahn).
+        let offset: SIMD3<Float>
+        /// Ausrichtung der Hand beim Greifen (Raum der Bahn).
+        let handOrientation: simd_quatf
+        /// Drehung des Schlägers beim Greifen.
+        let clubYaw: Float
+        /// Geglättete Drehung seit dem Greifen.
+        var turn: Float = 0
+        /// Zuletzt gesetzte Lage des Schlägers.
+        var lastPosition: SIMD3<Float>?
+        var lastYaw: Float = 0
+    }
+
+    private var grab: Grab?
+    private var isPinching = false
     private var lastSeen: TimeInterval = -.infinity
+    private var lastUpdate: TimeInterval = 0
 
     /// Pro Frame aufrufen.
-    /// - Parameters:
-    ///   - grip: Griffpunkt der rechten Hand im Raum des Spielers (`nil` = nicht erkannt).
-    ///   - head: Kopfposition des Spielers im Raum des Spielers (für die Blickrichtung).
-    func update(grip: SIMD3<Float>?, head: SIMD3<Float>?, playerSpace: Entity,
-                course: Course?, putter: PutterInteraction) {
+    /// - Parameter hand: Rechte Hand im Raum des Spielers (`nil` = nicht erkannt).
+    func update(hand: RightHandPose?, playerSpace: Entity, course: Course?, putter: PutterInteraction) {
         let now = ProcessInfo.processInfo.systemUptime
+        let dt = min(max(now - lastUpdate, 0), 0.1)
+        lastUpdate = now
+
         guard let course else {
-            putter.setHandModeActive(false)
+            release(putter)
             return
         }
-        guard let grip else {
-            if putter.isHandModeActive, now - lastSeen > Self.lostHandGrace {
-                putter.setHandModeActive(false)
+        guard let hand else {
+            if now - lastSeen > Self.lostHandGrace {
+                release(putter)
+                isPinching = false
             }
             return
         }
         lastSeen = now
-        putter.setHandModeActive(true)
+        // Hand-Tracking läuft: Berührungen sollen den Schläger nicht mehr per Drag bewegen.
+        course.club.setDirectInputAllowed(false)
+
+        let wasPinching = isPinching
+        isPinching = hand.pinchDistance < (wasPinching ? Self.pinchOpen : Self.pinchClose)
+        guard isPinching else {
+            release(putter)
+            return
+        }
 
         // Alles im Raum der Bahn rechnen (die Welt kann verschoben und gedreht sein).
-        let hand = course.root.convert(position: grip, from: playerSpace)
-        let forward = Self.forwardDirection(hand: hand, head: head.map { course.root.convert(position: $0, from: playerSpace) },
-                                            fallback: course.root.convert(direction: [0, 0, -1], from: playerSpace))
+        let pinch = course.root.convert(position: hand.pinchPoint, from: playerSpace)
+        let handOrientation = course.root.orientation(relativeTo: playerSpace).inverse * hand.orientation
+        let club = course.club
 
-        let headPosition = Self.clubHeadPosition(hand: hand, forward: forward, course: course)
-        putter.applyHandPose(head: headPosition, yaw: CourseBuilder.yaw(facing: forward), shaftTarget: hand)
+        if grab == nil {
+            // Nur eine Greifgeste, die gerade am Schläger beginnt, packt ihn.
+            guard !wasPinching, Self.distance(from: pinch, toClub: club, in: course.root) < Self.grabRadius else { return }
+            grab = Grab(offset: club.gripPoint(relativeTo: course.root) - pinch,
+                        handOrientation: handOrientation, clubYaw: club.yaw)
+            putter.setHandModeActive(true)
+        }
+        guard var current = grab else { return }
+
+        // Hat das Spiel den Schläger versetzt? Dann loslassen.
+        if let last = current.lastPosition,
+           simd_distance(club.position, last) > Self.externalMoveTolerance
+            || abs(Self.wrapped(club.yaw - current.lastYaw)) > Self.externalTurnTolerance {
+            release(putter)
+            return
+        }
+
+        // Drehung um die Hochachse folgt der Hand (geglättet). Gerechnet wird die Drehung
+        // seit dem Greifen – so ist die Zerlegung um die Hochachse in jeder Handhaltung stabil.
+        let targetTurn = Self.wrapped(Self.twistAroundVertical(handOrientation * current.handOrientation.inverse))
+        let blend = Float(1 - exp(-dt / Self.yawSmoothing))
+        current.turn += Self.wrapped(targetTurn - current.turn) * blend
+        let yaw = current.clubYaw + current.turn
+        let grip = pinch + simd_quatf(angle: current.turn, axis: [0, 1, 0]).act(current.offset)
+        let headPosition = Self.clubHeadPosition(grip: grip, yaw: yaw, course: course)
+        putter.applyHandPose(head: headPosition, yaw: yaw)
+
+        current.lastPosition = club.position
+        current.lastYaw = club.yaw
+        grab = current
+    }
+
+    private func release(_ putter: PutterInteraction) {
+        guard grab != nil else { return }
+        grab = nil
+        putter.setHandModeActive(false)
+    }
+
+    // MARK: - Drehung
+
+    /// Anteil der Drehung um die Hochachse (Swing-Twist-Zerlegung), in rad.
+    private static func twistAroundVertical(_ q: simd_quatf) -> Float {
+        2 * atan2(q.imag.y, q.real)
+    }
+
+    /// Winkel auf −π…π.
+    private static func wrapped(_ angle: Float) -> Float {
+        atan2(sin(angle), cos(angle))
+    }
+
+    /// Abstand eines Punkts zum Schläger (Strecke Kopfmitte → Griffende).
+    private static func distance(from point: SIMD3<Float>, toClub club: GolfClubEntity, in space: Entity) -> Float {
+        let a = club.headCenter(relativeTo: space)
+        let b = club.gripEnd(relativeTo: space)
+        let ab = b - a
+        let t = min(max(simd_dot(point - a, ab) / max(simd_length_squared(ab), 1e-6), 0), 1)
+        return simd_distance(point, a + ab * t)
     }
 
     // MARK: - Geometrie
 
-    /// Waagerechte Richtung vom Körper zur Hand (normiert).
-    private static func forwardDirection(hand: SIMD3<Float>, head: SIMD3<Float>?, fallback: SIMD3<Float>) -> SIMD2<Float> {
-        if let head {
-            let delta = SIMD2<Float>(hand.x - head.x, hand.z - head.z)
-            if simd_length(delta) > 0.05 { return simd_normalize(delta) }
-        }
-        let flat = SIMD2<Float>(fallback.x, fallback.z)
-        return simd_length(flat) > 0.001 ? simd_normalize(flat) : [0, -1]
-    }
-
-    /// Position des Schlägerkopfs (Unterseite) so, dass der Griffpunkt genau in der Hand liegt.
-    private static func clubHeadPosition(hand: SIMD3<Float>, forward: SIMD2<Float>, course: Course) -> SIMD3<Float> {
-        let length = GolfClubEntity.gripDistance
-        let headHeight = GolfClubEntity.headSize.y
-        let handXZ = SIMD2<Float>(hand.x, hand.z)
-
-        // Hängt der Putter frei (Hand hoch genug), liegt der Kopf senkrecht unter der Hand.
-        let groundBelowHand = course.groundHeight(atX: hand.x, z: hand.z)
-        if hand.y - length - headHeight >= groundBelowHand {
-            return [hand.x, hand.y - length - headHeight, hand.z]
-        }
-
-        // Sonst liegt der Kopf auf dem Boden, vorn versetzt. Zwei Schritte, damit die
-        // Geländehöhe am Kopf (Hügel) berücksichtigt wird.
-        var groundAtHead = groundBelowHand
-        var headXZ = handXZ
-        for _ in 0..<2 {
-            let vertical = max(hand.y - (groundAtHead + headHeight), 0)
-            let horizontal = (max(length * length - vertical * vertical, 0)).squareRoot()
-            headXZ = handXZ + forward * horizontal
-            groundAtHead = course.groundHeight(atX: headXZ.x, z: headXZ.y)
-        }
-        return [headXZ.x, groundAtHead, headXZ.y]
+    /// Position des Schlägerkopfs (Unterseite) für einen starren Schläger mit fester
+    /// Schaftneigung, dessen Griffpunkt bei `grip` liegt – höchstens bis auf den Boden.
+    private static func clubHeadPosition(grip: SIMD3<Float>, yaw: Float, course: Course) -> SIMD3<Float> {
+        let tilt = GolfClubEntity.shaftTilt
+        let gripLocal = SIMD3<Float>(0, GolfClubEntity.headSize.y, 0)
+            + SIMD3<Float>(0, cos(tilt), sin(tilt)) * GolfClubEntity.gripDistance
+        var head = grip - simd_quatf(angle: yaw, axis: [0, 1, 0]).act(gripLocal)
+        head.y = max(head.y, course.groundHeight(atX: head.x, z: head.z))
+        return head
     }
 }

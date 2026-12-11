@@ -149,13 +149,12 @@ final class PutterInteraction {
         course.club.position.y = course.groundHeight(atX: club.x, z: club.z)
     }
 
-    /// Hand-Modus: Kopf auf `target` setzen und Schlagfläche nach `yaw` drehen (Raum der Bahn);
-    /// `shaftTarget` ist der Griffpunkt, auf den der Schaft zeigt.
-    func applyHandPose(head target: SIMD3<Float>, yaw: Float, shaftTarget: SIMD3<Float>) {
+    /// Hand-Modus: Kopf auf `target` setzen und Schlagfläche nach `yaw` drehen (Raum der Bahn).
+    /// Der Schaft behält seine feste Neigung.
+    func applyHandPose(head target: SIMD3<Float>, yaw: Float) {
         guard isHandModeActive, let course, !isAutoSlamming else { return }
         course.club.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0])
         moveHead(to: target, course: course, now: ProcessInfo.processInfo.systemUptime)
-        course.club.pointShaft(atCourseSpacePoint: shaftTarget)
     }
 
     private func dragChanged(_ value: EntityTargetValue<DragGesture.Value>) {

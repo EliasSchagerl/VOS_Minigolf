@@ -113,13 +113,13 @@ struct LabMinigolf: View {
             }
 
             // Unsichtbare Wand: Läuft der Spieler gegen das Glas, wird die Welt mitgeschoben.
-            // Hand-Modus (nur Gerät): Der Putter hängt an der rechten Hand.
+            // Hand-Modus (nur Gerät): Greifgeste am Putter → er folgt der rechten Hand.
             trackingSubscription = content.subscribe(to: SceneEvents.Update.self) {
                 [game, labWorld, arTracking, playerBoundary, handPutter, putterInteraction, creatures, bossFight] event in
                 let head = arTracking.headPosition()
                 playerBoundary.update(head: head, playerSpace: setupRoot, world: labWorld.root,
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
-                handPutter.update(grip: arTracking.rightHandGrip(), head: head, playerSpace: setupRoot,
+                handPutter.update(hand: arTracking.rightHandPose(), playerSpace: setupRoot,
                                   course: game.course, putter: putterInteraction)
                 // Ausgebrochene Versuchsobjekte: Schleim-Blobs (Fräsdrohnen derzeit aus).
                 creatures.update(deltaTime: event.deltaTime, game: game, playerSpace: setupRoot, playerHead: head)
