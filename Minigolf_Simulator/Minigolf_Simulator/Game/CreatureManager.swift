@@ -6,9 +6,10 @@
 //
 //  - Schleim-Blobs (alle Bahnen): kriechen über die Bahn zum Ball und schubsen ihn weg
 //    (kein Schlag). Erledigt, wenn der Putterkopf sie trifft.
-//  - Fräsdrohnen (nur Bahn 2, hin und wieder): fliegen von der Glaskasten-Decke auf den
-//    Spieler zu (Brusthöhe). Erreichen sie ihn → Strafschlag. Erledigt, wenn irgendein Teil
-//    des Schlägers (Kopf oder Schaft) sie trifft.
+//  - Fräsdrohnen (derzeit aus, `Config.dronesEnabled`; früher Bahn 2): fliegen von der
+//    Glaskasten-Decke auf den Spieler zu (Brusthöhe). Erreichen sie ihn → Strafschlag.
+//    Erledigt, wenn irgendein Teil des Schlägers (Kopf oder Schaft) sie trifft.
+//    Abgeschaltet, weil man beim Putten auf den Boden schaut und sie nicht sieht.
 //
 //  Gegner tauchen nur während des Spiels auf (`GameManager.allowsCreatures`) und pausieren,
 //  solange die Welt zum Ball gleitet. Beim Einlochen und beim Reset verschwinden alle.
@@ -37,6 +38,8 @@ final class CreatureManager {
         static let blobMinDistanceToClub: Float = 0.4
 
         // Fräsdrohnen
+        /// Aus: Beim Putten schaut man auf den Boden und sieht die Drohnen nicht.
+        static let dronesEnabled = false
         static let droneFirstDelay: Double = 8
         static let droneInterval: ClosedRange<Double> = 12...18
         static let maxDrones = 1
@@ -138,7 +141,7 @@ final class CreatureManager {
             }
         }
 
-        if course.layout == .hill, elapsed >= nextDroneTime {
+        if Config.dronesEnabled, course.layout == .hill, elapsed >= nextDroneTime {
             nextDroneTime = elapsed + Double.random(in: Config.droneInterval)
             if drones.count < Config.maxDrones {
                 let drone = SawDroneEntity()

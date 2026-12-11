@@ -121,7 +121,7 @@ struct LabMinigolf: View {
                                       glassBox: labWorld.glassBox, isWorldMoving: game.isWorldMoving)
                 handPutter.update(grip: arTracking.rightHandGrip(), head: head, playerSpace: setupRoot,
                                   course: game.course, putter: putterInteraction)
-                // Ausgebrochene Versuchsobjekte: Schleim-Blobs und (Bahn 2) Fräsdrohnen.
+                // Ausgebrochene Versuchsobjekte: Schleim-Blobs (Fräsdrohnen derzeit aus).
                 creatures.update(deltaTime: event.deltaTime, game: game, playerSpace: setupRoot, playerHead: head)
                 // Bahn 3: Riesen-Blob und Dieb.
                 bossFight.update(deltaTime: event.deltaTime, game: game, creatures: creatures)

@@ -332,6 +332,7 @@ Aufgaben:
 Regeln:
 - **Schleim-Blobs** (auf allen Bahnen): kriechen über die Bahn zum Ball und schubsen ihn weg – zählt nicht als Schlag.
 - **Fräsdrohnen** (nur auf Bahn 2, hin und wieder): fliegen auf den Spieler zu. Erreicht eine den Spieler → **+1 Strafschlag**.
+  - *Später abgeschaltet (`CreatureManager.Config.dronesEnabled = false`): Beim Putten schaut man auf den Boden und sieht die Drohnen nicht.*
 - Wer vom Schläger getroffen wird, zerplatzt. Blobs: Treffer mit dem Putterkopf. Drohnen: Treffer mit irgendeinem Teil des Schlägers (Kopf oder Schaft), da sie auf Brusthöhe fliegen.
 - Gegner gibt es nur während des Spiels; sie pausieren, während die Welt zum Ball gleitet, und verschwinden beim Einlochen und beim Reset.
 - Hinweis: Als Gegner war zuerst ein Manhack aus Half-Life 2 gewünscht. Figuren aus bestehenden Spielen werden nicht nachgebaut – die Fräsdrohne ist ein eigener Entwurf mit derselben Rolle.
